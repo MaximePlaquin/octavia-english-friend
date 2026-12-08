@@ -19,7 +19,10 @@ Docs index: [docs/README.md](docs/README.md).
 - **Runtime:** Python **3.12** (pinned, see ADR-001), uv, python-telegram-bot 22 (long polling).
 - **Storage:** SQLite via aiosqlite, raw SQL, hand-written migrations.
 - **Config and logs:** pydantic-settings for config, structlog for logging.
-- **LLM:** plain httpx client against an OpenAI-compatible API (V1a), using only providers that don't train on our data.
+- **LLM:**
+  - Multi-provider behind our own `LLMProvider` port (ADR-009): an Anthropic SDK adapter (prompt caching) and a hand-written OpenAI-compatible httpx adapter.
+  - Models, prices and roles live in `config/models.toml`.
+  - Only providers that don't train on our data.
 - **Audio (V2):** faster-whisper (STT) and Kokoro `af_heart` (TTS), both local.
 - **Budget:** hard ceiling of **50 €/month**, target far below. Every LLM feature must respect
   [docs/cost-strategy.md](docs/cost-strategy.md).
@@ -30,9 +33,16 @@ src/octavia/
   main.py         composition root (settings → logging → bot)
   config.py       Settings (the ONLY place reading env vars)
   context.py      AppContext (shared deps, stored in application.bot_data["ctx"])
-  bot/            Telegram adapter only: app.py, guards.py, handlers.py
+  bootstrap.py    builds AppContext (shared by bot, devcli, bakeoff)
+  bot/            Telegram adapter only: app.py, guards.py, handlers.py, send.py
+  core/           orchestrator, llm_gateway (ONLY path to an LLM), budget, sessions, history, tokens, clock
+  llm/            types, errors, registry (models.toml), pricing, retry, providers/{anthropic,openai_compat,fake}
+  agents/         tutor.py (builds the tutor ChatRequest)
+  prompts/        tutor_system.md (+ loader with content-hash version)
+  evals/          bakeoff.py (blind model comparison); scenarios in /evals/tutor_scenarios.toml
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
-  (later) core/, llm/, agents/, prompts/, metrics/, audio/, scheduler/
+  devcli.py       terminal chat
+  (later) metrics/, audio/, scheduler/
 tests/            pytest, temp DB, no network
 docs/             architecture, decisions (ADR), persona, data model, roadmap, setup, cost strategy, learning notes
 ```
@@ -43,6 +53,8 @@ Rule: `core/` must never import `telegram`.
 ```bash
 uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
+uv run octavia-chat                           # chat with Octavia in the terminal (/debug /cost /new)
+uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
 uv run pytest                                 # tests
 uv run ruff check --fix . && uv run ruff format .
 sqlite3 data/octavia.db                       # inspect the DB
@@ -58,8 +70,11 @@ sqlite3 data/octavia.db                       # inspect the DB
   - Schema changes only through a **new** migration file; never edit an applied one.
   - Timestamps stored as UTC ISO-8601 text.
 - **Prompts and LLM:**
-  - Prompts in `prompts/*.md` files, not inline strings (from V1a).
-  - Every LLM call goes through the budget check and is recorded in `llm_calls` (from V1a).
+  - Prompts live in `prompts/*.md` files, not inline strings.
+  - Every LLM call goes through `core/llm_gateway.py`, which checks the budget and records the call in `llm_calls`.
+  - The stable prompt goes first and the volatile part last; no timestamps in system prompts (prompt caching).
+  - Money is stored as integer micro-units.
+  - One retry layer per provider.
 - **Privacy:** never log message content above DEBUG, and never commit `.env`, `data/`, DB files or audio.
 - **Telegram:** send plain text (no MarkdownV2).
 
@@ -69,9 +84,10 @@ sqlite3 data/octavia.db                       # inspect the DB
 | Auth whitelist + private chat only | done (V0) |
 | `update_id` idempotency | done (V0) |
 | Input size cap | done (V0) |
-| Per-call `max_tokens` and daily/monthly € caps | V1a |
-| Timeouts + bounded retries with backoff | V1a |
-| No tool-calling loops (hard cap of 3 LLM calls per update if ever added) | V1a |
+| Per-call `max_tokens` and daily/monthly € caps (worst case checked before the call), degraded mode | done (V1a) |
+| Timeouts + one bounded retry layer + 60 s hard deadline | done (V1a) |
+| Failed calls recorded with a pessimistic cost | done (V1a) |
+| No tool-calling loops (hard cap of 3 LLM calls per update if ever added) | done (V1a, no tools) |
 | Proactive sends deduplicated | V3 |
 
 ## Workflow rules (IMPORTANT)
@@ -89,4 +105,7 @@ sqlite3 data/octavia.db                       # inspect the DB
 
 ## Current status
 - **V0** (foundations: echo bot, guards, SQLite, migrations): ✅ done, manually validated with a real bot (2026-12-08).
-- **Next:** V1a (LLM client, persona prompt, sessions, cost tracking, dev CLI). See [docs/roadmap.md](docs/roadmap.md).
+- **V1a** (Octavia talks):
+  - Code done, 66 tests green.
+  - **Pending:** the user's API keys, the blind bake-off with the user (`octavia-bakeoff`), then ADR-013 setting `[roles] tutor`, then the manual tests in docs/setup.md §7.
+- **Next:** V1b (end-of-session analyst + memory). See [docs/roadmap.md](docs/roadmap.md).

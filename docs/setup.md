@@ -34,6 +34,67 @@ Tu dois voir dans les logs `octavia.ready bot=<ton_bot> schema_version=1`.
 6. **Taille :** colle un texte de plus de 2000 caractères. Octavia te demande de le découper.
 7. **Base de données :** `sqlite3 data/octavia.db "select role, content from messages;"`
 
+## 5. Clés API des LLM (V1a)
+
+Pour chaque fournisseur que tu veux utiliser (2 ou 3 suffisent pour le test à l'aveugle) :
+
+| Fournisseur | Console | Variable dans `.env` |
+|---|---|---|
+| Anthropic (Claude) | console.anthropic.com | `ANTHROPIC_API_KEY` |
+| OpenAI | platform.openai.com | `OPENAI_API_KEY` |
+| Mistral | console.mistral.ai | `MISTRAL_API_KEY` (désactive l'option « anonymous improvement data ») |
+| Google Gemini | aistudio.google.com | `GEMINI_API_KEY` (**offre payante uniquement**) |
+
+Pour chacun :
+1. Crée un compte et charge **quelques euros** de crédit prépayé.
+2. ⚠️ Règle une **limite de dépense mensuelle** dans la console. C'est la ceinture de sécurité qui reste valable même si notre code a un bug.
+3. Crée une clé API et colle-la dans `.env`. Ne la colle jamais dans le code ni dans une conversation.
+4. Vérifie l'identifiant du modèle et son prix dans `config/models.toml` (les lignes marquées `TO VERIFY`).
+
+## 6. Le test à l'aveugle (choix du modèle d'Octavia)
+
+1. Vérifie que chaque clé fonctionne et que le cache est actif :
+```bash
+uv run octavia-bakeoff ping
+```
+2. Génère les réponses. Le coût estimé s'affiche et une confirmation t'est demandée (moins de 0,10 €) :
+```bash
+uv run octavia-bakeoff run
+```
+3. Note les réponses à l'aveugle (le nom du dossier est affiché à l'étape 2) :
+```bash
+uv run octavia-bakeoff score <dossier>
+```
+4. Révèle les résultats, ce qui génère un rapport dans `docs/evals/` :
+```bash
+uv run octavia-bakeoff reveal <dossier>
+```
+5. Mets le modèle gagnant dans `[roles] tutor = "…"` du fichier `config/models.toml`.
+
+## 7. Tests manuels de la V1a
+
+1. **Discuter dans le terminal :**
+```bash
+uv run octavia-chat
+```
+   - Les réponses font 2 à 4 phrases, en anglais américain, avec des corrections discrètes.
+   - « *Yesterday I have go to a meetup* » → la bonne forme est reprise dans sa réponse, avec au plus un encart 💡.
+   - « je comprends pas » → courte explication en français, puis retour à l'anglais.
+2. **Commandes de la CLI :**
+   - `/debug` : tokens, cache et coût du dernier appel. À partir du 2e message, `cache_read` doit être supérieur à 0.
+   - `/cost` : dépense du jour et du mois.
+   - `/new` : démarre une nouvelle session.
+3. **Mode dégradé :** relance avec `BUDGET_DAILY_EUR=0.01`. Après quelques messages, le log `budget.degraded` apparaît, puis Octavia répond « *talk tomorrow!* » sans faire de nouvel appel.
+4. **Telegram :**
+   - `uv run octavia`, puis écris au bot : l'indicateur « en train d'écrire… » s'affiche, puis la réponse arrive.
+   - `/ping` affiche la dépense du jour et du mois.
+   - `/new` démarre une nouvelle session.
+5. **Sessions :** relance avec `SESSION_IDLE_MINUTES=1`, attends plus d'une minute et réécris. Vérifie avec :
+```bash
+sqlite3 data/octavia.db "select * from sessions"
+```
+6. **Erreur :** mets une clé API invalide. Octavia doit répondre par un message d'excuse, une ligne `status='error'` doit apparaître dans `llm_calls`, et le bot doit continuer de tourner.
+
 ## Tests automatiques
 ```bash
 uv run pytest
@@ -48,3 +109,6 @@ uv run ruff check . && uv run ruff format --check .
 | `409 Conflict` | Un autre process tourne avec le même token : arrête-le |
 | Le bot ne répond pas | Vérifie `ALLOWED_USER_ID` et cherche `guard.unauthorized` dans les logs |
 | Token compromis | Dans @BotFather, `/revoke`, puis mets le nouveau token dans `.env` |
+| Octavia répond « *my phone is acting up* » | Erreur LLM : regarde le log `llm.call_failed` ou `orchestrator.llm_error` (clé manquante, mauvais identifiant de modèle, quota épuisé) |
+| `skipping …: no API key` | Normal : ce candidat n'a pas de clé dans `.env` |
+| `cache_read` toujours à 0 | Le préfixe est trop court pour ce modèle, ou quelque chose change dans le prompt système |

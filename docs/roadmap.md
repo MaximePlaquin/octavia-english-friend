@@ -10,14 +10,17 @@
   - des tests et du lint.
 - **Terminé quand :** les 7 étapes de test manuel de [setup.md](setup.md) passent. ✅ Validé avec un vrai bot le 2026-12-08.
 
-## V1a : Octavia parle
+## 🚧 V1a : Octavia parle
 - **Contenu :**
   - un client LLM écrit à la main (timeouts, retries, comptage des tokens et du coût) ;
   - le prompt du persona ;
   - les sessions et un historique compact ;
   - un **budget en euros** (plafond par jour et par mois, mode dégradé) ;
   - une CLI de dev pour discuter avec Octavia dans le terminal.
-- **Première tâche :** vérifier les prix, quotas et politiques de données des fournisseurs, puis choisir les modèles (voir [cost-strategy.md](cost-strategy.md)).
+- **État :**
+  - ✅ le code est terminé : passerelle, deux adaptateurs, plafonds en €, sessions, CLI, Telegram et outil de test à l'aveugle, avec 66 tests.
+  - ⏳ reste à faire de ton côté : créer les clés API et régler une limite de dépense par fournisseur.
+  - ⏳ reste à faire ensemble : le **test à l'aveugle** et l'**ADR-013** (le choix du modèle), puis les tests manuels.
 
 ## V1b : l'analyste et la mémoire
 À la fin de chaque session (après 20 minutes d'inactivité), un seul appel LLM produit un JSON validé avec :

@@ -12,6 +12,7 @@
 | Version | Fichier | Contenu |
 |---|---|---|
 | 1 | `0001_init.sql` | `processed_updates`, `messages` |
+| 2 | `0002_sessions_llm_calls.sql` | `sessions`, `llm_calls`, colonne `messages.session_id` |
 
 ## Tables existantes (V0)
 
@@ -32,12 +33,33 @@
 | `word_count` | INTEGER | sert aux métriques (erreurs pour 100 mots) |
 | `created_at` | TEXT | indexé |
 
+## Tables ajoutées en V1a
+
+**`sessions` :** une plage de conversation. Une nouvelle commence après `SESSION_IDLE_MINUTES` minutes de silence ; l'ancienne est alors fermée au message suivant.
+| Colonne | Note |
+|---|---|
+| `channel` | `telegram` ou `cli` : les conversations ne se mélangent pas, mais le budget est commun |
+| `mode` | `chat` (et `interview` en V4) |
+| `status` | `open` → `closed` (puis `analyzed` en V1b) |
+| `started_at`, `last_activity_at`, `ended_at` | dates en UTC |
+
+**`llm_calls` :** le registre de chaque appel LLM, réussi ou non. C'est la source de vérité du budget.
+| Colonne | Note |
+|---|---|
+| `purpose` | `tutor`, `analyst`, `bakeoff` ou `smoke` |
+| `role` | `tutor`, `degraded` ou `analyst` |
+| `status` | `ok`, `truncated` (réponse coupée), `refused` (refus du modèle) ou `error` |
+| `input_tokens` | tokens d'entrée **hors cache** |
+| `cache_read_tokens`, `cache_write_tokens`, `output_tokens` | les autres types de tokens, chacun facturé à son propre prix |
+| `cost_usd_micros`, `usd_to_eur`, `cost_eur_micros` | coût en entiers (voir ADR-012), avec le taux de change appliqué |
+| `cost_is_estimate` | 1 = coût estimé de façon pessimiste, pour un appel échoué qui a pu être facturé |
+| `prompt_version` | empreinte du fichier de prompt utilisé |
+| `latency_ms`, `request_id` | temps de réponse et identifiant de la requête chez le fournisseur |
+
 ## Tables prévues
 
 | Table | Rôle | Jalon |
 |---|---|---|
-| `sessions` | Session de conversation : mode (chat ou interview) et statut (open → closed → analyzed ou analysis_failed) | V1a |
-| `llm_calls` | Chaque appel LLM : usage, fournisseur, modèle, tokens, **coût en €**, latence, statut | V1a |
 | `analyst_runs` | Les exécutions de l'analyste (sortie brute conservée en cas d'échec) | V1b |
 | `error_occurrences` | Chaque erreur : catégorie, texte original, correction, explication en français | V1b |
 | `weakness_scores` | Score de faiblesse par catégorie, avec une décroissance calculée à la lecture : `score × 0,5^(jours / demi-vie)` | V1b |

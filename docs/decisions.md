@@ -64,3 +64,20 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - on peut changer de modèle sans toucher au code, et profiter des baisses de prix ;
   - il faut une clé API et un plafond de dépense dans la console de chaque fournisseur testé ;
   - l'évaluation devient un outil réutilisable : on relancera ce même test à chaque changement de prompt ou de modèle.
+
+## ADR-010 : Une seule couche de retries par fournisseur (2026-12-08)
+- **Contexte :** chaque nouvelle tentative d'appel peut être facturée. Si l'on empile deux couches de retries (3 tentatives × 3 tentatives), un seul appel peut en déclencher jusqu'à 9.
+- **Décision :**
+  - **Anthropic :** on utilise uniquement les retries intégrés au SDK (`max_retries=2`, soit 3 tentatives au maximum). Ils espacent les tentatives et respectent `retry-after`.
+  - **Fournisseurs compatibles OpenAI :** notre fonction `llm/retry.py`, avec 3 tentatives au maximum. Le délai entre deux tentatives double à chaque fois, plafonné à 8 s, et reste aléatoire dans cette limite. Elle respecte `Retry-After` et ne relance que les erreurs passagères (timeout, 429, 5xx).
+  - **Pour tous :** un délai maximal absolu de 60 s par appel, retries compris (`asyncio.timeout`).
+- **Conséquences :** le nombre de tentatives est borné et prévisible, et l'utilisateur obtient toujours une réponse en moins d'une minute.
+
+## ADR-011 : Modèles et prix dans `config/models.toml` (2026-12-08)
+- **Décision :** un fichier TOML versionné décrit les fournisseurs, les modèles (identifiant, prix par million de tokens, paramètres de requête), le modèle attribué à chaque rôle et les candidats du test à l'aveugle. Il est lu avec la librairie standard (`tomllib`) et validé au démarrage. Les clés API restent dans `.env`.
+- **Conséquences :** on change de modèle ou de prix sans toucher au code. On peut aussi déclarer deux variantes d'un même modèle (par exemple avec ou sans thinking) comme deux candidats distincts.
+
+## ADR-012 : L'argent en micro-unités entières (2026-12-08)
+- **Décision :** les coûts sont stockés en entiers : `cost_usd_micros` et `cost_eur_micros` (1 µ€ = 0,000001 €), avec le taux de change appliqué noté sur chaque ligne. Comme les prix sont exprimés par million de tokens, *tokens × prix* donne directement des micro-dollars. Les montants sont arrondis à l'unité supérieure.
+- **Alternatives :** des `float` (qui accumulent des erreurs d'arrondi) ou des `Decimal` (inutilement lourds ici).
+- **Conséquences :** les sommes sont exactes et les plafonds sont comparés à des entiers.
