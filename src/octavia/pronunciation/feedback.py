@@ -18,7 +18,7 @@ def _issue_lines(issue: Issue) -> list[str]:
     c = issue.confusion
     lines = [f'🎯 "{issue.word}" ({c.label}): {c.cue_en}']
     if c.pair:
-        lines.append(f'Think "{c.pair[1]}", not "{c.pair[0]}".')
+        lines.append(f'Like in "{c.pair[1]}" (not "{c.pair[0]}").')
     if c.tip_fr:
         lines.append(f"🇫🇷 {c.tip_fr}")
     return lines

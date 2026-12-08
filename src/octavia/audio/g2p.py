@@ -6,6 +6,7 @@ pin in pyproject.toml), with a fallback lock of our own.
 """
 
 import asyncio
+import logging
 import threading
 from typing import Any
 
@@ -31,7 +32,9 @@ class EspeakG2P:
 
             EspeakWrapper.set_library(espeakng_loader.get_library_path())
             EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
-            self._backend = EspeakBackend(self._language, with_stress=True)
+            quiet = logging.getLogger("octavia.espeak")
+            quiet.setLevel(logging.ERROR)  # "words count mismatch": handled by our fallback
+            self._backend = EspeakBackend(self._language, with_stress=True, logger=quiet)
             self._sep = Separator(phone=" ", word="|", syllable="")
         return self._backend
 

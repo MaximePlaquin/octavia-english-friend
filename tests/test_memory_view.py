@@ -60,3 +60,24 @@ async def test_stats_with_data(ctx, db, fake, clock, settings) -> None:
         await analyze_session(ctx, sid)
     stats = render_stats(await load_snapshot(db, clock.now(), settings), 0, 0, settings)
     assert "• tense" in stats and "1 new" in stats and "(steady)" in stats
+
+
+async def test_stats_show_pronunciation_when_there_is_data(db, settings, clock) -> None:
+    from octavia.core.memory_view import load_snapshot, render_stats
+    from octavia.memory import repo_pronunciation as repo
+    from octavia.memory.db import transaction
+    from octavia.pronunciation.types import Assessment, SoundCheck
+
+    now = clock.now()
+    snap = await load_snapshot(db, now, settings)
+    assert "Pronunciation" not in render_stats(snap, 0, 0, settings)
+    drill_id = await repo.start_drill(db, "cli", "th-01", 3, None, now)
+    drill = await repo.get_active(db, "cli")
+    checks = tuple(SoundCheck("th_voiceless", "think", ok=i == 0) for i in range(4))
+    a = Assessment(0.7, checks, (), False, "θ", "s")
+    async with transaction(db):
+        await repo.record_attempt(db, drill, "I think", 1, "assessed", now, assessment=a)
+    assert drill_id
+    text = render_stats(await load_snapshot(db, now, settings), 0, 0, settings)
+    assert "🗣️ Pronunciation (7 days): 1 tries, avg 70 %" in text
+    assert "Sounds to work on: th as in think" in text

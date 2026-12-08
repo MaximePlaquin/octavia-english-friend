@@ -3,12 +3,13 @@
 from datetime import UTC, datetime, timedelta
 
 import structlog
-from telegram import Update
+from telegram import Message, Update
 from telegram.ext import ContextTypes
 
 from octavia import __version__
 from octavia.bot.send import recording_voice, split_for_telegram, typing
 from octavia.context import AppContext
+from octavia.core.drill import DrillOut, handle_drill_voice, start_drill, stop_drill
 from octavia.core.memory_view import load_snapshot, render_stats
 from octavia.core.orchestrator import handle_user_text
 from octavia.core.sessions import close_open_session
@@ -84,6 +85,7 @@ async def new_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     assert update.effective_message
     app_ctx = _ctx(context)
     await close_open_session(app_ctx.db, "telegram", app_ctx.clock.now())
+    await stop_drill(app_ctx, "telegram", "new_session")
     await update.effective_message.reply_text("Fresh start! ✨ What's up?")
     # The session just closed: analyse it now in the background (the reply is already sent).
     if worker := context.bot_data.get("worker"):
@@ -106,6 +108,25 @@ async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     log.info("message.replied", status=reply.status, model=reply.model, cost_eur=reply.cost_eur)
 
 
+async def send_outputs(message: Message, outputs: tuple[DrillOut, ...]) -> None:
+    for out in outputs:
+        if out.text:
+            for chunk in split_for_telegram(out.text):
+                await message.reply_text(chunk)
+        if out.speech is not None:
+            await message.reply_voice(voice=out.speech.ogg, duration=round(out.speech.duration_s))
+
+
+async def pronounce(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    assert message
+    app_ctx = _ctx(context)
+    async with recording_voice(context.bot, message.chat_id):
+        turn = await start_drill(app_ctx, "telegram", " ".join(context.args or []))
+    await send_outputs(message, turn.outputs)
+    log.info("drill.command", status=turn.status)
+
+
 def voice_text(transcript: str, reply: str) -> str:
     """The text companion of a voice reply: what Octavia heard, then what she said."""
     return f"🎙️ You said: {transcript}\n\n{reply}"
@@ -123,9 +144,23 @@ async def voice_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     async with recording_voice(context.bot, message.chat_id):
         file = await message.voice.get_file()
         audio = bytes(await file.download_as_bytearray())  # in memory: never written to disk
-        turn = await handle_user_voice(
+        # A pronunciation drill running? The note is an attempt (core decides, not the handler).
+        drill = await handle_drill_voice(
             app_ctx, audio, "telegram", telegram_message_id=message.message_id
         )
+        if drill.status == "no_drill":
+            turn = await handle_user_voice(
+                app_ctx, audio, "telegram", telegram_message_id=message.message_id
+            )
+        elif drill.status == "fallthrough" and drill.voice is not None:
+            turn = drill.voice
+        else:
+            turn = None
+
+    if turn is None:
+        await send_outputs(message, drill.outputs)
+        log.info("drill.voice", status=drill.status)
+        return
 
     if turn.status == "not_heard":
         await message.reply_text(VOICE_NOT_HEARD_REPLY)
@@ -135,7 +170,10 @@ async def voice_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
     if turn.speech is not None:
         await message.reply_voice(voice=turn.speech.ogg, duration=round(turn.speech.duration_s))
-    for chunk in split_for_telegram(voice_text(turn.transcript, turn.reply.text)):
+    text = voice_text(turn.transcript, turn.reply.text)
+    if drill.status == "fallthrough":
+        text += "\n\n(Drill paused · /pronounce to pick it back up)"
+    for chunk in split_for_telegram(text):
         await message.reply_text(chunk)
     log.info(
         "voice.replied",

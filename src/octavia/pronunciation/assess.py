@@ -4,7 +4,9 @@ False positives are the main enemy (a coach that wrongly says "I heard sink" los
 - only known French-speaker confusions are reported (confusions.toml), anything else only
   lowers the score;
 - vowel confusions only on stressed vowels;
-- nothing reported on a word Whisper didn't hear (probably skipped, not mispronounced);
+- nothing reported on a word that was skipped (most of its phones missing): a skipped word
+  is not a mispronounced one. (Whisper is NOT used for this: when you say "sink", Whisper
+  writes "sink", which is exactly the error we want to catch.)
 - nothing reported when the model itself is unsure of what it heard (low confidence);
 - at most `max_issues`, one per sound, the sentence's target sounds first.
 """
@@ -60,7 +62,16 @@ def assess(
         op = by_exp.get(i)
         return heard[op.heard] if op and op.heard is not None else None
 
-    def word_ok(wi: int) -> bool:  # Whisper heard this word: an issue there is credible
+    deleted: dict[int, int] = {}
+    total: dict[int, int] = {}
+    for i, p in enumerate(exp):
+        total[p.word_index] = total.get(p.word_index, 0) + 1
+        if (op := by_exp.get(i)) is not None and op.kind == "del":
+            deleted[p.word_index] = deleted.get(p.word_index, 0) + 1
+
+    def word_ok(wi: int) -> bool:  # the word was actually said (not skipped)
+        if 2 * deleted.get(wi, 0) > total[wi]:
+            return False
         return heard_words is None or normalize_word(words[wi]) in heard_words
 
     found: list[tuple[SoundCheck, Confusion, int, bool]] = []  # check, confusion, pos, credible

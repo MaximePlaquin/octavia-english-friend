@@ -38,23 +38,26 @@ async def handle_user_voice(
     channel: Channel,
     *,
     telegram_message_id: int | None = None,
+    transcript: str | None = None,
 ) -> VoiceTurn:
+    """`transcript`: already transcribed (by a drill that handed the note over): no second STT."""
     if ctx.voice is None:
         return VoiceTurn("disabled")
-    try:
-        transcript = await ctx.voice.stt.transcribe(audio)
-    except VoiceUnavailable as exc:
-        log.error("voice.unavailable", error=str(exc))
-        return VoiceTurn("unavailable")
-    except Exception:
-        log.exception("voice.stt_failed")
-        return VoiceTurn("stt_error")
-    if len(transcript.text.split()) == 0:
+    if transcript is None:
+        try:
+            transcript = (await ctx.voice.stt.transcribe(audio)).text
+        except VoiceUnavailable as exc:
+            log.error("voice.unavailable", error=str(exc))
+            return VoiceTurn("unavailable")
+        except Exception:
+            log.exception("voice.stt_failed")
+            return VoiceTurn("stt_error")
+    if len(transcript.split()) == 0:
         return VoiceTurn("not_heard")
 
     reply = await handle_user_text(
         ctx,
-        transcript.text,
+        transcript,
         channel,
         input_type="voice",
         telegram_message_id=telegram_message_id,
@@ -68,4 +71,4 @@ async def handle_user_voice(
                 speech = await ctx.voice.tts.synthesize(spoken)
             except Exception:  # a TTS failure must not cost the user the reply
                 log.exception("voice.tts_failed")
-    return VoiceTurn("ok", transcript.text, reply, speech)
+    return VoiceTurn("ok", transcript, reply, speech)

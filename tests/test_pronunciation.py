@@ -143,7 +143,7 @@ def test_max_issues_and_one_per_sound() -> None:
 def test_feedback_texts() -> None:
     a = run("I think", "aɪ s ɪ ŋ k")
     text = render_feedback(a, last_try=False)
-    assert '🎯 "think"' in text and 'Think "think", not "sink".' in text and "🇫🇷" in text
+    assert '🎯 "think"' in text and 'Like in "think" (not "sink").' in text and "🇫🇷" in text
     assert text.endswith("send it again?")
     assert demo_text(a.issues[0]) == "sink... think. think."
     ok = run("I think", "aɪ θ ɪ ŋ k")

@@ -49,6 +49,7 @@ def build_application(settings: Settings) -> Application:
                 [
                     BotCommand("new", "Start a fresh conversation"),
                     BotCommand("stats", "Your progress"),
+                    BotCommand("pronounce", "Pronunciation drill (read aloud)"),
                     BotCommand("ping", "Bot status and budget"),
                 ]
             )
@@ -82,6 +83,7 @@ def build_application(settings: Settings) -> Application:
     application.add_handler(CommandHandler("ping", handlers.ping))
     application.add_handler(CommandHandler("new", handlers.new_session))
     application.add_handler(CommandHandler("stats", handlers.stats))
+    application.add_handler(CommandHandler("pronounce", handlers.pronounce))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.text_message))
     application.add_handler(MessageHandler(filters.VOICE, handlers.voice_message))
     application.add_error_handler(handlers.error_handler)

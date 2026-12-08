@@ -12,8 +12,10 @@ import aiosqlite
 
 from octavia.config import Settings
 from octavia.core.tokens import estimate_tokens
-from octavia.memory import repo_memory
+from octavia.memory import repo_memory, repo_pronunciation
 from octavia.metrics.weakness import decayed_scores
+from octavia.pronunciation.confusions import load_confusions
+from octavia.pronunciation.select import sound_miss_rates
 
 EVENT_WINDOW = timedelta(days=180)  # older errors weigh < 2^-12 at a 14-day half-life
 
@@ -31,6 +33,10 @@ class MemorySnapshot:
     expressions: list[aiosqlite.Row] = field(default_factory=list)
     facts: list[aiosqlite.Row] = field(default_factory=list)
     metrics: list[aiosqlite.Row] = field(default_factory=list)
+    # V2b: pronunciation (sound → decayed miss rate, sounds with ≥ 3 chances only)
+    sound_rates: dict[str, float] = field(default_factory=dict)
+    pron_attempts_7d: int = 0
+    pron_avg_7d: float | None = None
 
 
 async def load_snapshot(
@@ -43,12 +49,39 @@ async def load_snapshot(
         Weakness(c, round(v, 2), examples.get(c))
         for c, v in sorted(scores.items(), key=lambda kv: -kv[1])
     ]
+    sound_events = await repo_pronunciation.sound_events(db, now - EVENT_WINDOW)
+    chances = repo_pronunciation.opportunities(sound_events)
+    rates = sound_miss_rates(sound_events, now, settings.pronounce_half_life_days)
+    n7, avg7 = await repo_pronunciation.attempt_stats(db, now - timedelta(days=7))
     return MemorySnapshot(
         weaknesses=weaknesses,
         expressions=await repo_memory.expressions(db),
         facts=await repo_memory.facts(db),
         metrics=await repo_memory.recent_metrics(db),
+        sound_rates={k: v for k, v in rates.items() if chances.get(k, 0) >= 3},
+        pron_attempts_7d=n7,
+        pron_avg_7d=avg7,
     )
+
+
+def _pronunciation_lines(snap: MemorySnapshot) -> list[str]:
+    lines: list[str] = []
+    if snap.pron_attempts_7d and snap.pron_avg_7d is not None:
+        lines.append(
+            f"🗣️ Pronunciation (7 days): {snap.pron_attempts_7d} tries, "
+            f"avg {round(100 * snap.pron_avg_7d)} %"
+        )
+    weak = sorted(((r, k) for k, r in snap.sound_rates.items() if r >= 0.2), reverse=True)[:3]
+    if weak:
+        labels = load_confusions()
+        lines.append(
+            "Sounds to work on: "
+            + ", ".join(
+                f"{labels[k].label if k in labels else k} ({round(100 * r)} % missed)"
+                for r, k in weak
+            )
+        )
+    return lines
 
 
 def render_report(snap: MemorySnapshot) -> str:
@@ -171,6 +204,7 @@ def render_stats(
         )
         shares = [m["french_share"] for m in snap.metrics]
         lines.append(f"French used: {round(100 * sum(shares) / len(shares))} %")
+    lines.extend(_pronunciation_lines(snap))
     lines.append(
         f"Budget: {spent_day_micros / 1e6:.3f} € today / {settings.budget_daily_eur} € · "
         f"{spent_month_micros / 1e6:.2f} € this month / {settings.budget_monthly_eur} €"

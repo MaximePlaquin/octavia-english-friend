@@ -16,13 +16,46 @@ from octavia.config import Settings
 from octavia.context import AppContext
 from octavia.core.analysis import AnalysisOutcome, analyze_session, forget_session
 from octavia.core.analysis_worker import sweep_once
+from octavia.core.drill import DrillTurn, handle_drill_voice, start_drill, stop_drill
 from octavia.core.memory_view import load_snapshot, render_report, render_stats, render_summary
 from octavia.core.orchestrator import handle_user_text
 from octavia.llm.pricing import micros_to_eur
 from octavia.logging_setup import setup_logging
-from octavia.memory import repo_llm_calls, repo_sessions
+from octavia.memory import repo_llm_calls, repo_pronunciation, repo_sessions
 
-HELP = "Commands: /debug · /cost · /new · /stats · /analyze [id] · /memory · /forget <id> · /quit"
+HELP = (
+    "Commands: /debug · /cost · /new · /stats · /analyze [id] · /memory · /forget <id> · "
+    "/pronounce [sound|stop|skip] · /attempt <audio file> · /quit"
+)
+
+
+def _print_drill(turn: DrillTurn) -> None:
+    for out in turn.outputs:
+        if out.text:
+            print(f"\noctavia › {out.text}")
+        if out.speech is not None:
+            print(f"   (🔊 voice note, {out.speech.duration_s:.1f} s)")
+    if turn.voice is not None and turn.voice.reply is not None:
+        print(f"\noctavia › {turn.voice.reply.text}")
+    print()
+
+
+async def _attempt(ctx: AppContext, arg: str) -> None:
+    """Replay a recording (m4a from Voice Memos, wav, ogg…) as a drill attempt."""
+    from pathlib import Path
+
+    path = Path(arg).expanduser()
+    if not path.is_file():
+        print("Usage: /attempt <path to an audio file>")
+        return
+    turn = await handle_drill_voice(ctx, path.read_bytes(), "cli")
+    if turn.status == "no_drill":
+        print("(no drill running: /pronounce first)")
+        return
+    _print_drill(turn)
+    row = await repo_pronunciation.last_attempt(ctx.db)
+    if row and row["expected_phones"]:
+        print(f"   expected: {row['expected_phones']}\n   heard:    {row['heard_phones']}\n")
 
 
 async def _debug(ctx: AppContext) -> str:
@@ -114,7 +147,12 @@ async def _main() -> None:
                     await repo_sessions.close_session(
                         ctx.db, current["id"], ctx.clock.now().isoformat(timespec="seconds")
                     )
+                await stop_drill(ctx, "cli", "new_session")
                 print("(new session)")
+            elif text.startswith("/pronounce"):
+                _print_drill(await start_drill(ctx, "cli", text.removeprefix("/pronounce")))
+            elif text.startswith("/attempt"):
+                await _attempt(ctx, text.removeprefix("/attempt").strip())
             elif text.startswith("/analyze"):
                 print(await _analyze(ctx, text.removeprefix("/analyze").strip()))
             elif text == "/stats":
