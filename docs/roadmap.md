@@ -12,7 +12,8 @@
 
 ## 🚧 V1a : Octavia parle
 - **Contenu :**
-  - un client LLM écrit à la main (timeouts, retries, comptage des tokens et du coût) ;
+  - une couche LLM multi-fournisseurs (SDK Anthropic et adaptateur compatible OpenAI écrit à la main), avec timeouts, retries et comptage des tokens et du coût ;
+  - un test à l'aveugle pour choisir le modèle d'Octavia ;
   - le prompt du persona ;
   - les sessions et un historique compact ;
   - un **budget en euros** (plafond par jour et par mois, mode dégradé) ;
