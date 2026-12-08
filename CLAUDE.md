@@ -23,7 +23,7 @@ Docs index: [docs/README.md](docs/README.md).
   - Multi-provider behind our own `LLMProvider` port (ADR-009): an Anthropic SDK adapter (prompt caching) and a hand-written OpenAI-compatible httpx adapter.
   - Models, prices and roles live in `config/models.toml`.
   - Only providers that don't train on our data.
-- **Audio (V2):** faster-whisper (STT) and Kokoro `af_heart` (TTS), both local.
+- **Audio (V2):** faster-whisper small int8 (STT) and Kokoro `af_heart` (TTS), both local; PyAV for OGG/Opus (no system ffmpeg).
 - **Budget:** hard ceiling of **50 €/month**, target far below. Every LLM feature must respect
   [docs/cost-strategy.md](docs/cost-strategy.md).
 
@@ -43,8 +43,9 @@ src/octavia/
   evals/          bakeoff.py (blind model comparison); scenarios in /evals/tutor_scenarios.toml
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
   metrics/        local metrics: MATTR, French share, decayed weakness scores
+  core/voice.py   handle_user_voice: STT → handle_user_text → TTS (ADR-019)
   devcli.py       terminal chat (/debug /cost /new /stats /analyze /memory /forget)
-  (later) audio/
+  audio/          types (STT/TTS ports), stt (faster-whisper), tts (Kokoro), codec (PyAV OGG/Opus), text, models, cli, fake
 tests/            pytest, temp DB, no network
 docs/             architecture, decisions (ADR), persona, data model, roadmap, setup, cost strategy, learning notes
 ```
@@ -56,6 +57,7 @@ Rule: `core/` must never import `telegram`.
 uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
 uv run octavia-chat                           # terminal chat (/debug /cost /new /stats /analyze /memory /forget)
+uv run octavia-voice setup|check              # download / test the local voice models
 uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
 uv run octavia-bakeoff run --prompts v2,current  # blind prompt A/B on the tutor model
 uv run pytest                                 # tests
@@ -118,4 +120,6 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **V1b** (end-of-session analyst + memory): ✅ code done, 120 tests green, real run OK (0.017 €/session). ADR-015/016/017.
   - **Pending:** the user's manual tests (docs/setup.md §7 leftovers and §8).
 - **V1c** (closed loop): ✅ memory block frozen per session in the tutor prompt (ADR-018), `/stats`.
-- **Next:** V2 (voice). See [docs/roadmap.md](docs/roadmap.md).
+- **V2** (voice): ✅ local Whisper small + Kokoro af_heart via PyAV (ADR-019); ~6 s end to end, 0 € audio. 138 tests.
+  - **Pending:** the user's first real voice chats on Telegram (docs/setup.md §10).
+- **Next:** V3 (proactive: daily challenge, follow-ups, weekly review). See [docs/roadmap.md](docs/roadmap.md).

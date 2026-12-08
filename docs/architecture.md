@@ -14,7 +14,7 @@
                      llm/providers : anthropic (SDK) · openai_compat (httpx) · fake (tests)
                                              │
                      memory/ (SQLite : messages, sessions, llm_calls)
-         scheduler/ (V3) et audio/ (V2) se brancheront sur core/
+     audio/ (V2) : stt (Whisper) · tts (Kokoro) · codec (PyAV) ← core/voice ;  scheduler/ en V3
 ```
 
 **Modèle d'exécution :** un seul process et une seule boucle d'événements asyncio. Les updates sont traitées **séquentiellement**.
@@ -46,6 +46,8 @@
 | `core/analysis.py` | `analyze_session()` : la machine à états d'une analyse (V1b) |
 | `core/analysis_worker.py` | Le worker asyncio de fond : ferme les sessions inactives et les analyse (V1b) |
 | `core/memory_view.py` | Les vues de la mémoire : rapport détaillé, bloc injecté dans le prompt (V1c, ADR-018) et `/stats` |
+| `core/voice.py` | `handle_user_voice()` : transcription → `handle_user_text` → synthèse du corps sans le 💡 (V2, ADR-019) |
+| `audio/` | `types.py` (les ports `SpeechToText`/`TextToSpeech`), `stt.py` (faster-whisper), `tts.py` (Kokoro), `codec.py` (OGG/Opus avec PyAV), `text.py` (nettoyage pour la voix, choix de langue), `models.py` + `cli.py` (`octavia-voice setup|check`), `fake.py` (tests) |
 | `metrics/` | Métriques locales : MATTR, part de français, score de faiblesse avec décroissance |
 | `memory/` | Connexion, migrations, repositories (seuls endroits où il y a du SQL) |
 

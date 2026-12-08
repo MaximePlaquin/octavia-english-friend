@@ -160,3 +160,25 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - `MEMORY_ENABLED=false` coupe l'injection (utile pour comparer).
 - **Pourquoi figé :** recalculer à chaque message casserait le cache et ferait « bouger » Octavia au milieu d'une conversation. Une analyse finie pendant la session sera prise en compte à la session suivante.
 - **Alternatives :** une recherche sémantique (RAG). Écartée : la mémoire tient en 200 tokens, il n'y a rien à chercher.
+
+## ADR-019 : La voix en local, Whisper small + Kokoro, via PyAV (2026-12-08)
+- **Décision :**
+  - **STT :** `faster-whisper` taille `small`, `int8` sur le CPU (≈ 2 s pour une note de 5 s, chargement < 1 s).
+  - **TTS :** Kokoro (`kokoro-onnx`), voix `af_heart`, en-US, 24 kHz.
+  - **Coût :** 0 € par usage, et l'audio ne quitte jamais la machine.
+  - **Codec :** PyAV, qui embarque les bibliothèques de ffmpeg (libopus compris), donc pas de `brew install ffmpeg`. On décode nous-mêmes l'OGG/Opus de Telegram (le décodeur de faster-whisper est incompatible avec PyAV 19) et on encode la réponse en OGG/Opus 48 kHz, le format des notes vocales Telegram. Tout reste en mémoire, rien n'est écrit sur le disque.
+  - **Langue :** Whisper détecte la langue, mais on ne transcrit en français que si `p(fr) ≥ 0,6` et `p(fr) > p(en)`. Un accent français en anglais fait souvent hésiter Whisper, et l'anglais est le cas normal.
+  - **Le parcours :** `core/voice.py` transcrit, appelle **le même** `handle_user_text` que le texte (le message est stocké avec `input_type='voice'`, donc l'analyste le voit), puis synthétise le corps de la réponse **sans** la ligne 💡.
+  - **Ce que tu reçois :** une note vocale, puis un texte « 🎙️ You said: … » suivi de la réponse avec le 💡. Tu vois ainsi ce que Whisper a compris.
+  - **Dégradation étage par étage :**
+    - modèles absents → réponse « texte-moi plutôt » ;
+    - silence → « je n'ai rien entendu », sans appel LLM ;
+    - TTS en échec → la réponse part en texte seul.
+  - **Chargement :** paresseux, protégé par un `asyncio.Lock`, avec un préchauffage en tâche de fond au démarrage du bot. Le calcul tourne dans `asyncio.to_thread`.
+  - **Garde-fous :** 120 s et 5 Mo maximum par note.
+  - **Les modèles :** dans `models/` (ignoré par git), installés avec `uv run octavia-voice setup` et vérifiés avec `octavia-voice check`.
+- **Alternatives :**
+  - une API de transcription (payante, et l'audio sortirait de la machine) ;
+  - Whisper `medium` (plus précis mais environ 3 fois plus lent) ;
+  - le MPS d'Apple (non portable vers le VPS Linux de la V4).
+- **Conséquences :** ADR-001 est confirmée (Python 3.12 reste nécessaire pour Kokoro). Sur le VPS, il faudra environ 1 Go de RAM de plus.

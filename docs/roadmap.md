@@ -40,9 +40,10 @@
 - La commande `/stats` (Telegram et terminal) affiche tes indicateurs et le budget.
 - Trois scénarios « mémoire » dans le bake-off (`evals/tutor_scenarios.toml`).
 
-## V2 : la voix
-- **Chaîne :** ta note vocale passe par `faster-whisper` (en local), puis par Octavia, puis par Kokoro `af_heart` (en local), et tu reçois une note vocale avec le texte.
-- **Prérequis :** `brew install ffmpeg`.
+## ✅ V2 : la voix (2026-12-08)
+- **Chaîne :** ta note vocale passe par `faster-whisper` small (en local), puis par Octavia, puis par Kokoro `af_heart` (en local). Tu reçois une note vocale, puis le texte (« 🎙️ You said: … » et la réponse avec le 💡).
+- **Mesures :** environ 6 s de bout en bout pour une note de 7 s, et 0 € pour l'audio (ADR-019).
+- **Prérequis :** aucun outil système (PyAV embarque ffmpeg). Il suffit de `uv run octavia-voice setup` une fois.
 
 ## V3 : la proactivité
 - **Contenu :**

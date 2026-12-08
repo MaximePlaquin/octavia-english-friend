@@ -122,6 +122,30 @@ sqlite3 data/octavia.db "select * from sessions"
 4. Comparer sans mémoire : `MEMORY_ENABLED=false uv run octavia-chat`.
 5. Voir le bloc envoyé : `sqlite3 data/octavia.db "select id, memory_block from sessions order by id desc limit 1"`.
 
+## 10. La voix (V2)
+
+1. **Les modèles** (une seule fois, environ 800 Mo dans `models/`) :
+```bash
+uv run octavia-voice setup
+```
+2. **Vérifier**, sans Telegram et sans LLM : Kokoro dit une phrase, Whisper la retranscrit.
+```bash
+uv run octavia-voice check
+```
+3. **Lancer le bot** (`uv run octavia`) : le log `voice.ready` apparaît environ 1 s après `octavia.ready`.
+4. **Dans Telegram,** maintiens le micro et parle en anglais. Tu reçois :
+   - la note vocale d'Octavia ;
+   - puis un texte « 🎙️ You said: … » (ce que Whisper a compris), suivi de sa réponse et d'un 💡 éventuel.
+5. **Les cas limites :**
+   - une note silencieuse → « *I couldn't catch anything* » (aucun appel LLM) ;
+   - une note de plus de 2 minutes → refusée poliment ;
+   - avec `VOICE_ENABLED=false` → « *text me instead* ».
+6. **Les logs utiles :**
+   - `stt.done` : durée, langue choisie, `p_en`/`p_fr`, temps de calcul ;
+   - `tts.done` ;
+   - `voice.replied`.
+7. **Plus de précision :** si Whisper comprend mal ton accent, essaie `STT_MODEL=medium` (environ 1,5 Go, plus lent). Il faut relancer `octavia-voice setup`.
+
 ## Tests automatiques
 ```bash
 uv run pytest
