@@ -1,7 +1,9 @@
 """Builds the python-telegram-bot Application and registers guards, handlers and lifecycle hooks."""
 
+import contextlib
+
 import structlog
-from telegram import Update
+from telegram import BotCommand, Update
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -29,6 +31,14 @@ def build_application(settings: Settings) -> Application:
             worker = AnalysisWorker(ctx)
             worker.start()
             app.bot_data["worker"] = worker
+        with contextlib.suppress(Exception):  # the "/" menu in Telegram: nice to have
+            await app.bot.set_my_commands(
+                [
+                    BotCommand("new", "Start a fresh conversation"),
+                    BotCommand("stats", "Your progress"),
+                    BotCommand("ping", "Bot status and budget"),
+                ]
+            )
         me = await app.bot.get_me()
         log.info("octavia.ready", bot=me.username)
 
@@ -58,6 +68,7 @@ def build_application(settings: Settings) -> Application:
     application.add_handler(CommandHandler("start", handlers.start))
     application.add_handler(CommandHandler("ping", handlers.ping))
     application.add_handler(CommandHandler("new", handlers.new_session))
+    application.add_handler(CommandHandler("stats", handlers.stats))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.text_message))
     application.add_handler(MessageHandler(filters.VOICE, handlers.voice_message))
     application.add_error_handler(handlers.error_handler)

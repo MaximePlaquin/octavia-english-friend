@@ -16,13 +16,13 @@ from octavia.config import Settings
 from octavia.context import AppContext
 from octavia.core.analysis import AnalysisOutcome, analyze_session, forget_session
 from octavia.core.analysis_worker import sweep_once
-from octavia.core.memory_view import load_snapshot, render_report, render_summary
+from octavia.core.memory_view import load_snapshot, render_report, render_stats, render_summary
 from octavia.core.orchestrator import handle_user_text
 from octavia.llm.pricing import micros_to_eur
 from octavia.logging_setup import setup_logging
 from octavia.memory import repo_llm_calls, repo_sessions
 
-HELP = "Commands: /debug · /cost · /new · /analyze [id] · /memory · /forget <id> · /quit"
+HELP = "Commands: /debug · /cost · /new · /stats · /analyze [id] · /memory · /forget <id> · /quit"
 
 
 async def _debug(ctx: AppContext) -> str:
@@ -117,11 +117,18 @@ async def _main() -> None:
                 print("(new session)")
             elif text.startswith("/analyze"):
                 print(await _analyze(ctx, text.removeprefix("/analyze").strip()))
+            elif text == "/stats":
+                day, month = await ctx.gateway.spent()
+                snap = await load_snapshot(ctx.db, ctx.clock.now(), settings)
+                print(render_stats(snap, day, month, settings))
             elif text == "/memory":
                 snap = await load_snapshot(ctx.db, ctx.clock.now(), settings)
                 print(render_report(snap))
                 print("\n--- summary for Octavia's prompt (V1c) ---")
-                print(render_summary(snap) or "(empty)")
+                print(
+                    render_summary(snap, today=ctx.clock.now().astimezone(settings.tz).date())
+                    or "(empty)"
+                )
             elif text.startswith("/forget"):
                 arg = text.removeprefix("/forget").strip()
                 ok = arg.isdigit() and await forget_session(ctx, int(arg))

@@ -9,6 +9,7 @@ from telegram.ext import ContextTypes
 from octavia import __version__
 from octavia.bot.send import split_for_telegram, typing
 from octavia.context import AppContext
+from octavia.core.memory_view import load_snapshot, render_stats
 from octavia.core.orchestrator import handle_user_text
 from octavia.core.sessions import close_open_session
 from octavia.llm.pricing import micros_to_eur
@@ -68,6 +69,14 @@ async def ping(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         f"spent today: {micros_to_eur(day):.4f} € / {s.budget_daily_eur} €\n"
         f"spent this month: {micros_to_eur(month):.4f} € / {s.budget_monthly_eur} €"
     )
+
+
+async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    assert update.effective_message
+    app_ctx = _ctx(context)
+    snap = await load_snapshot(app_ctx.db, app_ctx.clock.now(), app_ctx.settings)
+    day, month = await app_ctx.gateway.spent()
+    await update.effective_message.reply_text(render_stats(snap, day, month, app_ctx.settings))
 
 
 async def new_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
