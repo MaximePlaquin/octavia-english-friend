@@ -63,3 +63,12 @@ async def session_history(
     ) as cursor:
         rows = await cursor.fetchall()
     return [(r["role"], r["content"]) for r in rows]
+
+
+async def session_messages(db: aiosqlite.Connection, session_id: int) -> list[aiosqlite.Row]:
+    """Every message of a session (id, role, content, created_at), oldest first."""
+    async with db.execute(
+        "SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY id",
+        (session_id,),
+    ) as cursor:
+        return list(await cursor.fetchall())
