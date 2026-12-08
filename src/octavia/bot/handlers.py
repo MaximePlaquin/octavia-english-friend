@@ -1,4 +1,4 @@
-"""Telegram handlers (V0: static replies + echo, no LLM yet)."""
+"""Telegram handlers: thin glue between Telegram and the orchestrator (no business logic)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -7,17 +7,21 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from octavia import __version__
+from octavia.bot.send import split_for_telegram, typing
 from octavia.context import AppContext
+from octavia.core.orchestrator import handle_user_text
+from octavia.core.sessions import close_open_session
+from octavia.llm.pricing import micros_to_eur
 from octavia.memory import repo_messages
 from octavia.memory.migrate import get_schema_version
 
 log = structlog.get_logger()
 
 START_REPLY = (
-    "Hey you! 👋 I'm Octavia. Native New Yorker, ex-Parisian, software engineer, "
+    "Hey you! 👋 I'm Octavia. New Yorker, ex-Parisian, software engineer, "
     "and your new English buddy.\n\n"
-    "I'm still getting set up, so for now I'll just echo what you say. "
-    "Talk soon! ✨\n\n"
+    "Just text me like you'd text a friend: your day, tech, a show you watched, anything. "
+    "I'll keep the conversation going and help you sound more natural along the way ✨\n\n"
     "(Et oui, je parle français aussi si jamais tu bloques 😉)"
 )
 
@@ -56,28 +60,37 @@ async def ping(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     schema = await get_schema_version(app_ctx.db)
     n_messages = await repo_messages.count_messages(app_ctx.db)
     uptime = format_uptime(datetime.now(UTC) - app_ctx.started_at)
+    day, month = await app_ctx.gateway.spent()
+    s = app_ctx.settings
     await update.effective_message.reply_text(
         f"pong 🏓\nversion: {__version__}\nschema: v{schema}\n"
-        f"messages stored: {n_messages}\nuptime: {uptime}"
+        f"messages stored: {n_messages}\nuptime: {uptime}\n"
+        f"spent today: {micros_to_eur(day):.4f} € / {s.budget_daily_eur} €\n"
+        f"spent this month: {micros_to_eur(month):.4f} € / {s.budget_monthly_eur} €"
     )
+
+
+async def new_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    assert update.effective_message
+    app_ctx = _ctx(context)
+    await close_open_session(app_ctx.db, "telegram", app_ctx.clock.now())
+    await update.effective_message.reply_text("Fresh start! ✨ What's up?")
 
 
 async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     assert message and message.text
     app_ctx = _ctx(context)
-
-    await repo_messages.add_message(
-        app_ctx.db, "user", message.text, telegram_message_id=message.message_id
-    )
     log.info("message.received", chars=len(message.text))
     log.debug("message.content", text=message.text)  # content only at DEBUG (privacy)
 
-    reply = f"(echo) {message.text}"
-    sent = await message.reply_text(reply)
-    await repo_messages.add_message(
-        app_ctx.db, "assistant", reply, telegram_message_id=sent.message_id
-    )
+    async with typing(context.bot, message.chat_id):
+        reply = await handle_user_text(
+            app_ctx, message.text, "telegram", telegram_message_id=message.message_id
+        )
+    for chunk in split_for_telegram(reply.text):
+        await message.reply_text(chunk)
+    log.info("message.replied", status=reply.status, model=reply.model, cost_eur=reply.cost_eur)
 
 
 async def voice_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

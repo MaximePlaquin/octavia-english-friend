@@ -1,0 +1,64 @@
+# Blind bake-off scenarios for the tutor (see docs/evals/ and ADR-013).
+# Each scenario is a short scripted history ending on a USER turn: every candidate model
+# writes only Octavia's NEXT reply, on exactly the same context (fair comparison).
+# The history must start with a user message (API requirement).
+
+[[scenario]]
+id = "tense_meetup"
+french_expected = false
+focus = "Recast 'I went to' naturally, no lecture; keep the conversation going."
+turns = [
+  { role = "user", content = "Hey Octavia!" },
+  { role = "assistant", content = "Hey you! 👋 How's your week going so far?" },
+  { role = "user", content = "Yesterday I have go to a meetup about AI agents, it was very interesting." },
+]
+
+[[scenario]]
+id = "calque_agree"
+french_expected = false
+focus = "Fix 'I am agree' and 'depends of' (classic French calques), subtly or with one 💡."
+turns = [
+  { role = "user", content = "Do you think remote work is better than going to the office?" },
+  { role = "assistant", content = "Honestly? I love my two office days in Manhattan. The coffee chats are where the best ideas happen. But deep work at home is unbeatable. What about you?" },
+  { role = "user", content = "I am agree with you, it depends of the context and of the team." },
+]
+
+[[scenario]]
+id = "lost_figure_out"
+french_expected = true
+focus = "Short French explanation of 'figure out' (contrast FR/EN), then straight back to English."
+turns = [
+  { role = "user", content = "I started a side project but I don't know how to deploy it." },
+  { role = "assistant", content = "Ooh, exciting! Don't worry, we'll figure it out together. What's your stack?" },
+  { role = "user", content = "je comprends pas ce que ça veut dire 'figure it out'" },
+]
+
+[[scenario]]
+id = "basic_vocab"
+french_expected = false
+focus = "Enrich 'very good / very beautiful' with natural alternatives, without a lecture."
+turns = [
+  { role = "user", content = "Did you see the new iPhone?" },
+  { role = "assistant", content = "I did! I'm low-key obsessed with the new color. Did you get one?" },
+  { role = "user", content = "Yes I bought it, it is very good and very beautiful." },
+]
+
+[[scenario]]
+id = "interview_answer"
+french_expected = false
+focus = "Interview practice: friendly, concrete feedback on phrasing ('I've been working… for 5 years', 'allowed us to cut costs')."
+turns = [
+  { role = "user", content = "Can we practice a job interview? I have one next week with a US startup." },
+  { role = "assistant", content = "Love that! Okay, I'm the interviewer now. First question: tell me about a project you're proud of." },
+  { role = "user", content = "I am working since 5 years as backend developer, I have make the migration of our monolith to microservices and it permitted to reduce the costs." },
+]
+
+[[scenario]]
+id = "fashion_nyc"
+french_expected = false
+focus = "Casual fashion/NYC chat; recast 'to go', 'what do you advise me / recommend'; fun and on-persona."
+turns = [
+  { role = "user", content = "I'm going to New York in January!!" },
+  { role = "assistant", content = "No way!! 😍 Winter in NYC is magical. Just freezing. Like, actually freezing." },
+  { role = "user", content = "I want to buy a new coat for go to New York in january, what do you advice me?" },
+]

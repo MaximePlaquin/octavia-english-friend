@@ -21,7 +21,21 @@ async def test_migrate_creates_tables_and_is_idempotent(tmp_path: Path) -> None:
 
     async with conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'") as cur:
         tables = {row[0] for row in await cur.fetchall()}
-    assert {"processed_updates", "messages"} <= tables
+    assert {"processed_updates", "messages", "sessions", "llm_calls"} <= tables
+    await conn.close()
+
+
+async def test_0002_applies_on_a_v0_database_with_data(tmp_path: Path) -> None:
+    conn = await dbmod.connect(tmp_path / "v0.db")
+    await migrate(conn, load_migrations()[:1])  # simulate a V0 database
+    await conn.execute(
+        "INSERT INTO messages (role, content, created_at) VALUES ('user', 'hi', '2026-12-01')"
+    )
+    await conn.commit()
+
+    assert await migrate(conn) == 2
+    async with conn.execute("SELECT content, session_id FROM messages") as cur:
+        assert [tuple(r) for r in await cur.fetchall()] == [("hi", None)]
     await conn.close()
 
 

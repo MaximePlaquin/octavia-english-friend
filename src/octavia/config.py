@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,40 @@ class Settings(BaseSettings):
     # --- Behaviour ---
     tz_name: str = "Europe/Paris"
     max_input_chars: int = Field(default=2000, gt=0)
+
+    # --- LLM providers (only the ones you use) ---
+    anthropic_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    mistral_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    models_config_path: Path = Path("config/models.toml")
+
+    # --- LLM behaviour ---
+    llm_timeout_s: float = Field(default=30, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)  # 2 → at most 3 attempts
+    llm_hard_deadline_s: float = Field(default=60, gt=0)
+    tutor_max_tokens: int = Field(default=400, gt=0, le=4000)
+    history_token_budget: int = Field(default=1500, gt=0)
+    session_idle_minutes: int = Field(default=20, gt=0)
+
+    # --- Budget (EUR) ---
+    budget_daily_eur: float = Field(default=1.0, gt=0)
+    budget_monthly_eur: float = Field(default=15.0, gt=0, le=50)  # 50 € = absolute ceiling
+    budget_degraded_ratio: float = Field(default=0.8, gt=0, le=1)
+    # 1.0 is deliberately pessimistic (1 $ < 1 €): costs in € are slightly overestimated.
+    usd_to_eur: float = Field(default=1.0, gt=0)
+    bakeoff_cap_eur: float = Field(default=0.5, gt=0, le=5)
+
+    @model_validator(mode="after")
+    def _daily_below_monthly(self) -> "Settings":
+        if self.budget_daily_eur > self.budget_monthly_eur:
+            raise ValueError("BUDGET_DAILY_EUR must be <= BUDGET_MONTHLY_EUR")
+        return self
+
+    def api_key_for(self, provider: str) -> str | None:
+        secret: SecretStr | None = getattr(self, f"{provider}_api_key", None)
+        return secret.get_secret_value() if secret else None
 
     @field_validator("tz_name")
     @classmethod

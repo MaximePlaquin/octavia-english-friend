@@ -20,14 +20,23 @@ async def add_message(
     content: str,
     input_type: InputType = "text",
     telegram_message_id: int | None = None,
+    session_id: int | None = None,
 ) -> int:
     cursor = await db.execute(
         """
         INSERT INTO messages
-            (role, content, input_type, telegram_message_id, word_count, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+            (role, content, input_type, telegram_message_id, word_count, created_at, session_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (role, content, input_type, telegram_message_id, count_words(content), utc_now_iso()),
+        (
+            role,
+            content,
+            input_type,
+            telegram_message_id,
+            count_words(content),
+            utc_now_iso(),
+            session_id,
+        ),
     )
     await db.commit()
     assert cursor.lastrowid is not None
@@ -38,3 +47,19 @@ async def count_messages(db: aiosqlite.Connection) -> int:
     async with db.execute("SELECT COUNT(*) FROM messages") as cursor:
         row = await cursor.fetchone()
     return int(row[0]) if row else 0
+
+
+async def session_history(
+    db: aiosqlite.Connection, session_id: int, limit: int = 60
+) -> list[tuple[str, str]]:
+    """The last `limit` (role, content) pairs of a session, oldest first."""
+    async with db.execute(
+        """
+        SELECT role, content FROM (
+            SELECT id, role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?
+        ) ORDER BY id
+        """,
+        (session_id, limit),
+    ) as cursor:
+        rows = await cursor.fetchall()
+    return [(r["role"], r["content"]) for r in rows]

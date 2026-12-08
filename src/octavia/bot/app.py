@@ -10,28 +10,25 @@ from telegram.ext import (
     filters,
 )
 
+from octavia.bootstrap import build_context, close_context
 from octavia.bot import guards, handlers
 from octavia.config import Settings
 from octavia.context import AppContext
-from octavia.memory import db as dbmod
-from octavia.memory.migrate import migrate
 
 log = structlog.get_logger()
 
 
 def build_application(settings: Settings) -> Application:
     async def on_startup(app: Application) -> None:
-        conn = await dbmod.connect(settings.database_path)
-        version = await migrate(conn)
-        app.bot_data["ctx"] = AppContext(settings=settings, db=conn)
+        app.bot_data["ctx"] = await build_context(settings)
         me = await app.bot.get_me()
-        log.info("octavia.ready", bot=me.username, schema_version=version)
+        log.info("octavia.ready", bot=me.username)
 
     async def on_shutdown(app: Application) -> None:
         ctx: AppContext | None = app.bot_data.get("ctx")
         if ctx:
-            await ctx.db.close()
-            log.info("db.closed")
+            await close_context(ctx)
+            log.info("context.closed")
 
     application = (
         Application.builder()
@@ -49,6 +46,7 @@ def build_application(settings: Settings) -> Application:
 
     application.add_handler(CommandHandler("start", handlers.start))
     application.add_handler(CommandHandler("ping", handlers.ping))
+    application.add_handler(CommandHandler("new", handlers.new_session))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.text_message))
     application.add_handler(MessageHandler(filters.VOICE, handlers.voice_message))
     application.add_error_handler(handlers.error_handler)

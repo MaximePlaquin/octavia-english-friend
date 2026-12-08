@@ -1,0 +1,82 @@
+# Octavia: LLM providers, models, prices and roles.
+# Committed on purpose: NO secrets here (API keys live in .env).
+#
+# Prices are in US$ per MILLION tokens. Check them on each provider's official pricing page
+# and update `prices_checked_on`. Values marked "TO VERIFY" come from third-party sites.
+# `params` are passed as-is in the request body (provider-specific knobs).
+
+# ---------------------------------------------------------------- providers
+[providers.anthropic]
+kind = "anthropic"
+
+[providers.openai]
+kind = "openai_compat"
+base_url = "https://api.openai.com/v1"
+
+[providers.mistral]
+kind = "openai_compat"
+base_url = "https://api.mistral.ai/v1"
+
+[providers.gemini]
+kind = "openai_compat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+[providers.groq]
+kind = "openai_compat"
+base_url = "https://api.groq.com/openai/v1"
+
+# ---------------------------------------------------------------- models
+[models.sonnet55]
+provider = "anthropic"
+model_id = "claude-sonnet-5-5"
+input_usd_per_mtok = 2.00
+output_usd_per_mtok = 10.00
+cache_read_usd_per_mtok = 0.10
+cache_write_usd_per_mtok = 2.50        # 1.25 × input (5-min cache)
+prices_checked_on = "2026-12-08"
+# Thinking off: short chat replies don't need it (cheaper, faster).
+params = { thinking = { type = "between_tools" } }
+
+[models.haiku55]
+provider = "anthropic"
+model_id = "claude-haiku-5-5"
+input_usd_per_mtok = 0.10
+output_usd_per_mtok = 0.50
+cache_read_usd_per_mtok = 0.01
+cache_write_usd_per_mtok = 0.125
+prices_checked_on = "2026-12-08"
+params = { thinking = { type = "disabled" } }
+
+[models.gpt_sol]                        # TO VERIFY: model id + price on platform.openai.com
+provider = "openai"
+model_id = "gpt-6.2-sol"
+input_usd_per_mtok = 2.00
+output_usd_per_mtok = 10.00
+cache_read_usd_per_mtok = 0.20
+prices_checked_on = "third-party 2026-12-05"
+
+[models.mistral_medium]                 # TO VERIFY on docs.mistral.ai/inference/pricing
+provider = "mistral"
+model_id = "mistral-medium-latest"
+input_usd_per_mtok = 1.50
+output_usd_per_mtok = 7.50
+prices_checked_on = "third-party 2026-12"
+
+[models.gemini_flash]                   # TO VERIFY on ai.google.dev (PAID tier only: free tier trains on data)
+provider = "gemini"
+model_id = "gemini-3.8-flash"
+input_usd_per_mtok = 0.75               # doubles on 2027-01-01 (1.50 / 7.50)
+output_usd_per_mtok = 3.75
+cache_read_usd_per_mtok = 0.075
+prices_checked_on = "third-party 2026-12"
+
+# ---------------------------------------------------------------- roles
+# tutor is provisional until the blind bake-off picks the winner (ADR-013).
+[roles]
+tutor = "sonnet55"
+degraded = "haiku55"
+
+# ---------------------------------------------------------------- bake-off
+# Candidates whose provider has no API key in .env are skipped automatically.
+[bakeoff]
+candidates = ["sonnet55", "gpt_sol", "mistral_medium", "gemini_flash", "haiku55"]
