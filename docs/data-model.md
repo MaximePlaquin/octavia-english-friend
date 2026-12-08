@@ -14,6 +14,7 @@
 | 1 | `0001_init.sql` | `processed_updates`, `messages` |
 | 2 | `0002_sessions_llm_calls.sql` | `sessions`, `llm_calls`, colonne `messages.session_id` |
 | 3 | `0003_memory.sql` | `analyst_runs`, `error_occurrences`, `expressions`, `expression_uses`, `personal_facts`, `session_metrics` |
+| 4 | `0004_session_memory_block.sql` | colonne `sessions.memory_block` (le résumé de mémoire figé pour la session, ADR-018) |
 
 ## Tables existantes (V0)
 

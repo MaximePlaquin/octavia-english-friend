@@ -150,3 +150,13 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - **Une seconde connexion SQLite** (`bg_db`) pour le travail de fond. Une connexion = une transaction : partager celle des handlers aurait pu valider ou annuler leurs écritures au milieu d'une analyse. On ne garde jamais une transaction ouverte pendant un appel LLM.
   - **Les métriques sont calculées en Python, pas par le LLM :** erreurs pour 100 mots, diversité lexicale (MATTR), part de français (heuristique par mots-outils).
 - **Limite :** quand une session met à jour un fait plus ancien, l'ancienne version n'est pas historisée.
+
+## ADR-018 : La mémoire injectée dans le prompt, figée par session (2026-12-08)
+- **Décision :**
+  - Au premier message d'une session, on calcule un bloc « *What you remember about them* » (date du jour, points faibles, expressions à réutiliser, faits, avec « *due now* » ou « *coming up* » pour les relances). On le stocke dans `sessions.memory_block` (migration 0004).
+  - Le bloc est envoyé comme `system_volatile`, **après** le point de cache du persona : le persona (~2 000 tokens) reste en cache, et le bloc (~200 tokens) ne change pas pendant la session, donc l'historique se met lui aussi en cache.
+  - Le calcul des relances (« dû maintenant » ou « bientôt ») est fait en Python, pas par le LLM : c'est déterministe et testable.
+  - Le prompt tuteur gagne deux sections : « *Your memory of them* » (une seule référence par réponse, ne jamais réciter) et « *Voice messages* » (ne jamais corriger une erreur de transcription). L'ancienne version est gelée dans `tutor_system_v3.md` pour les A/B.
+  - `MEMORY_ENABLED=false` coupe l'injection (utile pour comparer).
+- **Pourquoi figé :** recalculer à chaque message casserait le cache et ferait « bouger » Octavia au milieu d'une conversation. Une analyse finie pendant la session sera prise en compte à la session suivante.
+- **Alternatives :** une recherche sémantique (RAG). Écartée : la mémoire tient en 200 tokens, il n'y a rien à chercher.

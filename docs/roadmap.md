@@ -34,10 +34,11 @@
 - **À faire de ton côté :** les tests manuels de [setup.md](setup.md) §8.
 - **Plus tard (optionnel) :** une petite évaluation automatique de l'analyste (scénarios avec erreurs connues, rappel et précision), utile le jour où l'on retouchera son prompt.
 
-## V1c : la boucle fermée
-- Un résumé de ta mémoire (environ 200 tokens) est injecté dans le prompt d'Octavia.
-- Elle réutilise les expressions en cours d'acquisition.
-- La commande `/stats` affiche tes indicateurs.
+## ✅ V1c : la boucle fermée (2026-12-08)
+- Un résumé de ta mémoire (environ 200 tokens) est injecté dans le prompt d'Octavia, figé pour toute la session (ADR-018).
+- Elle réutilise les expressions en cours d'acquisition et te demande des nouvelles de tes événements (« *due now* »).
+- La commande `/stats` (Telegram et terminal) affiche tes indicateurs et le budget.
+- Trois scénarios « mémoire » dans le bake-off (`evals/tutor_scenarios.toml`).
 
 ## V2 : la voix
 - **Chaîne :** ta note vocale passe par `faster-whisper` (en local), puis par Octavia, puis par Kokoro `af_heart` (en local), et tu reçois une note vocale avec le texte.

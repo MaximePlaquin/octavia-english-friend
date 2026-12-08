@@ -41,11 +41,11 @@
 | `agents/tutor.py` + `prompts/tutor_system.md` | La requête d'Octavia : persona stable en tête (pour le cache), historique, puis ton message |
 | `llm/` | Types, erreurs, registre (`models.toml`), calcul des prix, retries, adaptateurs |
 | `evals/bakeoff.py` | Le test à l'aveugle (`ping`, `run`, `score`, `reveal`) |
-| `devcli.py` | `uv run octavia-chat` (+ `/analyze`, `/memory`, `/forget` en V1b) |
+| `devcli.py` | `uv run octavia-chat` (+ `/analyze`, `/memory`, `/forget` en V1b, `/stats` en V1c) |
 | `agents/analyst.py` + `prompts/analyst_system.md` | La requête de l'analyste (transcription numérotée L1/O1…) et la validation de son JSON (V1b) |
 | `core/analysis.py` | `analyze_session()` : la machine à états d'une analyse (V1b) |
 | `core/analysis_worker.py` | Le worker asyncio de fond : ferme les sessions inactives et les analyse (V1b) |
-| `core/memory_view.py` | Les vues de la mémoire : rapport détaillé et résumé de ~200 tokens pour la V1c |
+| `core/memory_view.py` | Les vues de la mémoire : rapport détaillé, bloc injecté dans le prompt (V1c, ADR-018) et `/stats` |
 | `metrics/` | Métriques locales : MATTR, part de français, score de faiblesse avec décroissance |
 | `memory/` | Connexion, migrations, repositories (seuls endroits où il y a du SQL) |
 

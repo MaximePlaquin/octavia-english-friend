@@ -43,7 +43,7 @@ src/octavia/
   evals/          bakeoff.py (blind model comparison); scenarios in /evals/tutor_scenarios.toml
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
   metrics/        local metrics: MATTR, French share, decayed weakness scores
-  devcli.py       terminal chat (/debug /cost /new /analyze /memory /forget)
+  devcli.py       terminal chat (/debug /cost /new /stats /analyze /memory /forget)
   (later) audio/
 tests/            pytest, temp DB, no network
 docs/             architecture, decisions (ADR), persona, data model, roadmap, setup, cost strategy, learning notes
@@ -55,7 +55,7 @@ Rule: `core/` must never import `telegram`.
 ```bash
 uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
-uv run octavia-chat                           # terminal chat (/debug /cost /new /analyze /memory /forget)
+uv run octavia-chat                           # terminal chat (/debug /cost /new /stats /analyze /memory /forget)
 uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
 uv run octavia-bakeoff run --prompts v2,current  # blind prompt A/B on the tutor model
 uv run pytest                                 # tests
@@ -117,4 +117,5 @@ sqlite3 data/octavia.db                       # inspect the DB
   - Tutor prompt v3 (ADR-014), chosen by a blind prompt A/B with automatic checks.
 - **V1b** (end-of-session analyst + memory): ✅ code done, 120 tests green, real run OK (0.017 €/session). ADR-015/016/017.
   - **Pending:** the user's manual tests (docs/setup.md §7 leftovers and §8).
-- **Next:** V1c (memory summary injected into the tutor prompt, `/stats`). See [docs/roadmap.md](docs/roadmap.md).
+- **V1c** (closed loop): ✅ memory block frozen per session in the tutor prompt (ADR-018), `/stats`.
+- **Next:** V2 (voice). See [docs/roadmap.md](docs/roadmap.md).

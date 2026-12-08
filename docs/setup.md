@@ -114,6 +114,14 @@ sqlite3 data/octavia.db "select * from sessions"
 6. **Budget :** avec `BUDGET_DAILY_EUR=0.01`, le log `budget.deferred` apparaît et la session reste `closed` ; elle sera analysée plus tard, quand le budget le permettra.
 7. **Base :** `sqlite3 data/octavia.db "select session_id, status, reason, call_count, cost_eur_micros from analyst_runs"`.
 
+## 9. Tests manuels de la V1c (la mémoire dans la conversation)
+
+1. Fais une session avec un fait daté (« *I have a job interview on Friday* »), puis `/new` pour l'analyser.
+2. Ouvre une nouvelle session : Octavia doit s'en souvenir naturellement, sans réciter de liste, et réutiliser une expression qu'elle t'a apprise.
+3. `/stats` (Telegram ou terminal) : points faibles, expressions, tendance des erreurs, part de français, budget.
+4. Comparer sans mémoire : `MEMORY_ENABLED=false uv run octavia-chat`.
+5. Voir le bloc envoyé : `sqlite3 data/octavia.db "select id, memory_block from sessions order by id desc limit 1"`.
+
 ## Tests automatiques
 ```bash
 uv run pytest
