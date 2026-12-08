@@ -14,17 +14,28 @@ from octavia.bootstrap import build_context, close_context
 from octavia.bot import guards, handlers
 from octavia.config import Settings
 from octavia.context import AppContext
+from octavia.core.analysis_worker import AnalysisWorker
 
 log = structlog.get_logger()
 
 
 def build_application(settings: Settings) -> Application:
     async def on_startup(app: Application) -> None:
-        app.bot_data["ctx"] = await build_context(settings)
+        ctx = await build_context(settings)
+        app.bot_data["ctx"] = ctx
+        if settings.analyst_enabled:
+            # Plain asyncio task, NOT app.create_task: PTB waits for its own tasks on stop,
+            # and this one loops forever. We stop it ourselves in on_shutdown.
+            worker = AnalysisWorker(ctx)
+            worker.start()
+            app.bot_data["worker"] = worker
         me = await app.bot.get_me()
         log.info("octavia.ready", bot=me.username)
 
     async def on_shutdown(app: Application) -> None:
+        worker: AnalysisWorker | None = app.bot_data.get("worker")
+        if worker:
+            await worker.stop()
         ctx: AppContext | None = app.bot_data.get("ctx")
         if ctx:
             await close_context(ctx)

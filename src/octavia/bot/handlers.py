@@ -75,6 +75,9 @@ async def new_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     app_ctx = _ctx(context)
     await close_open_session(app_ctx.db, "telegram", app_ctx.clock.now())
     await update.effective_message.reply_text("Fresh start! ✨ What's up?")
+    # The session just closed: analyse it now in the background (the reply is already sent).
+    if worker := context.bot_data.get("worker"):
+        worker.kick()
 
 
 async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
