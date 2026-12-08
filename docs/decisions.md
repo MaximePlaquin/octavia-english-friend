@@ -182,3 +182,26 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - Whisper `medium` (plus précis mais environ 3 fois plus lent) ;
   - le MPS d'Apple (non portable vers le VPS Linux de la V4).
 - **Conséquences :** ADR-001 est confirmée (Python 3.12 reste nécessaire pour Kokoro). Sur le VPS, il faudra environ 1 Go de RAM de plus.
+
+## ADR-020 : La prononciation par exercices de lecture, analysée en local (2026-12-08)
+- **Contexte :** Whisper est entraîné pour comprendre *malgré* l'accent. En conversation libre, il écrit le mot voulu et masque l'erreur ; de plus, on ne sait pas quel mot tu voulais dire.
+- **Décision :**
+  - **Un mode à part,** `/pronounce [son]`. Octavia envoie une phrase connue qui cible un son difficile, avec sa lecture par Kokoro, et ta note vocale suivante est un essai.
+  - **Les sons attendus** viennent d'espeak-ng, déjà présent avec Kokoro. On réutilise le verrou espeak de Kokoro (`kokoro-onnx` épinglé en `<0.7`).
+  - **Les sons entendus** viennent de wav2vec2 `lv-60-espeak-cv-ft`, une version ONNX int8 de 318 Mo (Apache-2.0) qui tourne avec `onnxruntime`. Il donne la suite de phonèmes réellement prononcés (décodage CTC glouton), en environ 70 ms pour une phrase.
+  - **L'alignement :** Needleman-Wunsch semi-global, avec des classes canoniques et des équivalences (*flap*, schwa…).
+  - **Ce qui est signalé :** **uniquement** les confusions de `confusions.toml`, typiques des francophones (*th*, *ship/sheep*, *full/fool*, *r* français, *h* oublié ou ajouté, *-ed*, consonne finale, *ng*, *cat*, *cup*). Les voyelles ne comptent que si elles sont accentuées. On ignore les phonèmes dont le modèle n'est pas sûr et les mots sautés. On signale au plus 2 erreurs, un seul par son.
+  - **Le retour est déterministe, sans LLM :** des modèles de texte (repère en anglais, astuce en français, paire minimale), plus la démonstration lente par Kokoro. C'est juste par construction et gratuit.
+  - **Whisper sert de garde :** si ta note ne ressemble pas à la phrase, c'est « relis » ; si c'est clairement autre chose, l'exercice se met en pause et la note part dans la conversation avec la même transcription. Whisper ne sert **pas** à filtrer les erreurs, puisqu'il écrit « sink » quand tu dis « sink ».
+  - **Le stockage :** tables à part (migration 0005), jamais `messages`, pour que l'analyste ne voie pas les phrases lues. Le taux d'erreur par son est calculé à la lecture, avec la même décroissance qu'ADR-017. La phrase suivante cible ton son le plus faible, avec 25 % d'exploration.
+  - **La mémoire vive :** le modèle n'est chargé qu'au premier `/pronounce`, en tâche de fond, pendant que tu écoutes et enregistres. Il prend environ 400 à 600 Mo de RAM, ce qui compte pour le VPS (V4).
+- **Alternatives :**
+  - Azure Pronunciation Assessment (plus fin, mais payant et ta voix sort de la machine) ;
+  - un LLM pour le retour (il invente des explications phonétiques) ;
+  - Whisper seul (il masque les accents) ;
+  - l'alignement forcé MFA (lourd).
+- **Auto-test :** `octavia-voice check` fait lire à Kokoro des phrases propres (0 erreur attendue) puis avec un faux accent français écrit en IPA (chaque erreur doit être trouvée).
+- **Limites :**
+  - Kokoro est « trop parfait » : le vrai calibrage se fera sur tes enregistrements. Les phonèmes sont gardés à chaque essai pour ajuster les seuils plus tard.
+  - L'accent tonique et l'intonation ne sont pas évalués.
+  - espeak-ng est sous GPL-3 : c'est sans conséquence pour un usage personnel non distribué.

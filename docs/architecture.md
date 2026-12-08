@@ -14,7 +14,8 @@
                      llm/providers : anthropic (SDK) · openai_compat (httpx) · fake (tests)
                                              │
                      memory/ (SQLite : messages, sessions, llm_calls)
-     audio/ (V2) : stt (Whisper) · tts (Kokoro) · codec (PyAV) ← core/voice ;  scheduler/ en V3
+     audio/ (V2) : stt (Whisper) · tts (Kokoro) · codec (PyAV) ← core/voice
+     audio/phonemes + g2p + pronunciation/ (V2b) ← core/drill
 ```
 
 **Modèle d'exécution :** un seul process et une seule boucle d'événements asyncio. Les updates sont traitées **séquentiellement**.
@@ -48,6 +49,9 @@
 | `core/memory_view.py` | Les vues de la mémoire : rapport détaillé, bloc injecté dans le prompt (V1c, ADR-018) et `/stats` |
 | `core/voice.py` | `handle_user_voice()` : transcription → `handle_user_text` → synthèse du corps sans le 💡 (V2, ADR-019) |
 | `audio/` | `types.py` (les ports `SpeechToText`/`TextToSpeech`), `stt.py` (faster-whisper), `tts.py` (Kokoro), `codec.py` (OGG/Opus avec PyAV), `text.py` (nettoyage pour la voix, choix de langue), `models.py` + `cli.py` (`octavia-voice setup|check`), `fake.py` (tests) |
+| `core/drill.py` | `/pronounce` : l'exercice de lecture (état en base, TTL, routage des notes vocales, retour) (V2b, ADR-020) |
+| `pronunciation/` | Logique pure de la prononciation : `phones` (classes IPA), `align` (Needleman-Wunsch), `assess` (confusions connues), `feedback`, `bank` + `select` (phrases), `data/*.toml` |
+| `audio/phonemes.py`, `audio/ctc.py`, `audio/g2p.py` | Le reconnaisseur de phonèmes wav2vec2 (ONNX), le décodage CTC et espeak (sons attendus) |
 | `metrics/` | Métriques locales : MATTR, part de français, score de faiblesse avec décroissance |
 | `memory/` | Connexion, migrations, repositories (seuls endroits où il y a du SQL) |
 

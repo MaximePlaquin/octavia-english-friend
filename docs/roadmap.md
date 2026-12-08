@@ -45,6 +45,14 @@
 - **Mesures :** environ 6 s de bout en bout pour une note de 7 s, et 0 € pour l'audio (ADR-019).
 - **Prérequis :** aucun outil système (PyAV embarque ffmpeg). Il suffit de `uv run octavia-voice setup` une fois.
 
+## ✅ V2b : la prononciation (2026-12-08)
+- **`/pronounce` :** des exercices de lecture à voix haute, analysés son par son en local (wav2vec2 + espeak), à 0 € (ADR-020).
+- **Les sons suivis :** les confusions typiques des francophones (*th*, *ship/sheep*, *full/fool*, *r*, *h*, *-ed*…). Le retour est fiable, sans LLM, et Octavia prononce lentement le mot à corriger.
+- **Tes sons faibles** apparaissent dans `/stats` et orientent les phrases suivantes.
+- **À faire :**
+  - calibrer les seuils sur tes propres enregistrements (`/attempt` dans le terminal) ;
+  - plus tard, l'accent tonique et l'intonation.
+
 ## V3 : la proactivité
 - **Contenu :**
   - un défi quotidien ciblé sur tes erreurs ;

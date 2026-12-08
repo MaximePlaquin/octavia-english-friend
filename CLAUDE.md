@@ -44,8 +44,10 @@ src/octavia/
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
   metrics/        local metrics: MATTR, French share, decayed weakness scores
   core/voice.py   handle_user_voice: STT → handle_user_text → TTS (ADR-019)
-  devcli.py       terminal chat (/debug /cost /new /stats /analyze /memory /forget)
-  audio/          types (STT/TTS ports), stt (faster-whisper), tts (Kokoro), codec (PyAV OGG/Opus), text, models, cli, fake
+  core/drill.py   /pronounce read-aloud drills: state in SQLite, routing of voice notes (ADR-020)
+  pronunciation/  pure logic: phones (IPA classes), align, assess (known confusions), feedback, bank/select, data/*.toml
+  devcli.py       terminal chat (/debug /cost /new /stats /pronounce /attempt /analyze /memory /forget)
+  audio/          types (ports), stt (faster-whisper), tts (Kokoro), codec (PyAV), phonemes (wav2vec2 ONNX) + ctc + g2p (espeak), text, models, cli, fake
 tests/            pytest, temp DB, no network
 docs/             architecture, decisions (ADR), persona, data model, roadmap, setup, cost strategy, learning notes
 ```
@@ -56,7 +58,7 @@ Rule: `core/` must never import `telegram`.
 ```bash
 uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
-uv run octavia-chat                           # terminal chat (/debug /cost /new /stats /analyze /memory /forget)
+uv run octavia-chat                           # terminal chat (/debug /cost /new /stats /pronounce /attempt /analyze /memory /forget)
 uv run octavia-voice setup|check              # download / test the local voice models
 uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
 uv run octavia-bakeoff run --prompts v2,current  # blind prompt A/B on the tutor model
@@ -122,4 +124,6 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **V1c** (closed loop): ✅ memory block frozen per session in the tutor prompt (ADR-018), `/stats`.
 - **V2** (voice): ✅ local Whisper small + Kokoro af_heart via PyAV (ADR-019); ~6 s end to end, 0 € audio. 138 tests.
   - Validated by the user on Telegram (2026-12-08): ~6 s per voice turn, prompt cache hit, ~0.0001 €/reply.
-- **Next:** V3 (proactive: daily challenge, follow-ups, weekly review). See [docs/roadmap.md](docs/roadmap.md).
+- **V2b** (pronunciation): ✅ `/pronounce` read-aloud drills, local phoneme recognition, deterministic feedback, 0 € (ADR-020). 167 tests; self-test in `octavia-voice check`.
+  - **Pending:** calibration on the user's real recordings (docs/setup.md §11).
+- **Next:** V3 (proactive: daily nudge, follow-ups, weekly review). See [docs/roadmap.md](docs/roadmap.md).

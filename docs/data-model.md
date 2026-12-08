@@ -14,6 +14,7 @@
 | 1 | `0001_init.sql` | `processed_updates`, `messages` |
 | 2 | `0002_sessions_llm_calls.sql` | `sessions`, `llm_calls`, colonne `messages.session_id` |
 | 3 | `0003_memory.sql` | `analyst_runs`, `error_occurrences`, `expressions`, `expression_uses`, `personal_facts`, `session_metrics` |
+| 5 | `0005_pronunciation.sql` | `pronunciation_drills`, `pronunciation_attempts`, `pronunciation_sound_results` (ADR-020) |
 | 4 | `0004_session_memory_block.sql` | colonne `sessions.memory_block` (le résumé de mémoire figé pour la session, ADR-018) |
 
 ## Tables existantes (V0)
@@ -72,6 +73,16 @@
 **Le score de faiblesse n'est pas une table :** il est calculé à la lecture depuis `error_occurrences`, avec `Σ 0,5^(âge en jours / WEAKNESS_HALF_LIFE_DAYS)` (ADR-017).
 
 **Ré-analyser une session** supprime puis réinsère tout ce qu'elle a produit, dans une seule transaction : pas de doublon.
+
+## Tables ajoutées en V2b (la prononciation)
+
+| Table | Rôle |
+|---|---|
+| `pronunciation_drills` | Un exercice : phrase courante, numéro dans la série, essais. Un index unique partiel empêche d'avoir deux exercices `active` en même temps. Il passe ensuite à `done`, `stopped` ou `expired` (TTL de 15 min) |
+| `pronunciation_attempts` | Chaque essai : score, réussi ou non, ressemblance avec la phrase (Whisper), phonèmes attendus et entendus (pour calibrer plus tard), durée, modèle |
+| `pronunciation_sound_results` | Chaque occasion de prononcer un son suivi : réussi ou raté, signalé ou non. C'est la source du taux d'erreur par son, avec décroissance, calculé à la lecture |
+
+Les phrases lues ne vont **jamais** dans `messages` : l'analyste ne doit pas les prendre pour tes propres phrases.
 
 ## Tables prévues
 

@@ -146,6 +146,26 @@ uv run octavia-voice check
    - `voice.replied`.
 7. **Plus de précision :** si Whisper comprend mal ton accent, essaie `STT_MODEL=medium` (environ 1,5 Go, plus lent). Il faut relancer `octavia-voice setup`.
 
+## 11. La prononciation (`/pronounce`)
+
+1. **Le modèle de phonèmes** (318 Mo) s'installe avec `uv run octavia-voice setup`.
+2. **L'auto-test :** `uv run octavia-voice check` doit finir par `✅ Pronunciation self-test OK`. Kokoro y lit des phrases propres, puis avec un faux accent français.
+3. **Dans Telegram,** tape `/pronounce`. Tu reçois une phrase et la voix d'Octavia, puis tu réponds par une note vocale en lisant la phrase. Variantes :
+   - `/pronounce th` (ou `ship`, `full`, `r`, `h`, `ed`, `cat`, `cup`, `ng`, `final`, `this`, `sheep`) : cible un son ;
+   - `/pronounce` pendant un exercice : renvoie la phrase ;
+   - `/pronounce skip` : phrase suivante ;
+   - `/pronounce stop`, ou `/new` : arrête l'exercice.
+4. **Les cas à vérifier :**
+   - **lecture propre** → « *Nailed it* » et la phrase suivante ;
+   - **un *th* prononcé *s*** → le retour 🎯, puis une note vocale lente ; au deuxième essai raté, on passe à la suite ;
+   - **tu lis autre chose** → « *I think you read something else* » ;
+   - **un vrai message vocal** (« *Hey, guess what happened today…* ») → Octavia répond normalement, avec « *Drill paused* » ;
+   - **plus de 15 minutes sans rien** → l'exercice expire, et la note suivante va dans la conversation ;
+   - `/stats` → les lignes « 🗣️ *Pronunciation* » et « *Sounds to work on* ».
+5. **Calibrer avec de vrais enregistrements :** enregistre des phrases avec Dictaphone (fichier m4a), puis dans `uv run octavia-chat` :
+   - `/pronounce` ;
+   - `/attempt ~/Desktop/essai.m4a` : affiche le retour, et les phonèmes attendus et entendus.
+
 ## Tests automatiques
 ```bash
 uv run pytest
