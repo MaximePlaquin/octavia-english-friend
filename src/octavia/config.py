@@ -90,6 +90,32 @@ class Settings(BaseSettings):
     max_voice_seconds: int = Field(default=120, gt=0)
     max_voice_bytes: int = Field(default=5_000_000, gt=0)
 
+    # --- Pronunciation drills (V2b): local phoneme recognizer, 0 € per use ---
+    pronounce_enabled: bool = True
+    phoneme_model_variant: Literal["int8", "q4", "fp32"] = "int8"
+    phoneme_cpu_threads: int = Field(default=0, ge=0)
+    pronounce_round_size: int = Field(default=3, ge=1, le=10)
+    pronounce_tries_per_sentence: int = Field(default=2, ge=1, le=3)
+    pronounce_ttl_minutes: int = Field(default=15, gt=0)
+    pronounce_max_issues: int = Field(default=2, ge=1, le=3)
+    pronounce_pass_score: float = Field(default=0.8, gt=0, le=1)
+    pronounce_min_confidence: float = Field(default=0.5, ge=0, le=1)  # unsure model → no report
+    pronounce_misread_similarity: float = Field(default=0.5, gt=0, le=1)
+    pronounce_off_target_similarity: float = Field(default=0.25, ge=0, le=1)
+    pronounce_slow_speed: float = Field(default=0.8, ge=0.5, le=1.0)
+    pronounce_max_attempt_seconds: int = Field(default=20, gt=0)
+    pronounce_half_life_days: float = Field(default=14, gt=0)
+    pronounce_explore: float = Field(default=0.25, ge=0, le=1)
+
+    @property
+    def phoneme_dir(self) -> Path:
+        return self.models_dir / "wav2vec2-lv-60-espeak"
+
+    @property
+    def phoneme_model_path(self) -> Path:
+        name = {"int8": "model_int8.onnx", "q4": "model_q4.onnx", "fp32": "model.onnx"}
+        return self.phoneme_dir / "onnx" / name[self.phoneme_model_variant]
+
     @property
     def whisper_dir(self) -> Path:
         return self.models_dir / f"faster-whisper-{self.stt_model}"
@@ -101,6 +127,14 @@ class Settings(BaseSettings):
     @property
     def kokoro_voices_path(self) -> Path:
         return self.models_dir / "kokoro" / "voices-v1.0.bin"
+
+    @model_validator(mode="after")
+    def _similarity_order(self) -> "Settings":
+        if self.pronounce_off_target_similarity >= self.pronounce_misread_similarity:
+            raise ValueError(
+                "PRONOUNCE_OFF_TARGET_SIMILARITY must be < PRONOUNCE_MISREAD_SIMILARITY"
+            )
+        return self
 
     @model_validator(mode="after")
     def _daily_below_monthly(self) -> "Settings":

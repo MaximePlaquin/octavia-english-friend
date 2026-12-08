@@ -39,14 +39,20 @@ class KokoroTTS:
     async def warm_up(self) -> None:
         await self._get_model()
 
-    async def synthesize(self, text: str) -> Speech:
+    async def synthesize(self, text: str, *, speed: float | None = None) -> Speech:
         model = await self._get_model()
-        return await asyncio.to_thread(self._synthesize, model, text)
+        return await asyncio.to_thread(self._synthesize, model, text, speed or self._s.tts_speed)
 
-    def _synthesize(self, model: Any, text: str) -> Speech:
+    async def synthesize_phonemes(self, ipa: str, *, speed: float | None = None) -> Speech:
+        """Speak raw IPA (used by `octavia-voice check` to fake a French accent)."""
+        model = await self._get_model()
+        speed = speed or self._s.tts_speed
+        return await asyncio.to_thread(self._synthesize, model, ipa, speed, True)
+
+    def _synthesize(self, model: Any, text: str, speed: float, is_phonemes: bool = False) -> Speech:
         t0 = time.perf_counter()
         samples, rate = model.create(
-            text, voice=self._s.tts_voice, speed=self._s.tts_speed, lang="en-us"
+            text, voice=self._s.tts_voice, speed=speed, lang="en-us", is_phonemes=is_phonemes
         )
         ogg = encode_ogg_opus(samples, rate)
         duration = len(samples) / rate

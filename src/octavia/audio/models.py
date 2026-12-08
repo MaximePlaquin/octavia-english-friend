@@ -8,6 +8,7 @@ from octavia.config import Settings
 
 KOKORO_RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
 WHISPER_FILES = ["config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
+PHONEME_REPO = "onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX"
 
 
 def missing_models(settings: Settings) -> list[Path]:
@@ -16,6 +17,12 @@ def missing_models(settings: Settings) -> list[Path]:
         settings.kokoro_model_path,
         settings.kokoro_voices_path,
     ]
+    return [p for p in needed if not p.exists()]
+
+
+def missing_phoneme_model(settings: Settings) -> list[Path]:
+    """Kept apart: a missing phoneme model disables drills, not conversation voice."""
+    needed = [settings.phoneme_model_path, settings.phoneme_dir / "vocab.json"]
     return [p for p in needed if not p.exists()]
 
 
@@ -46,6 +53,16 @@ def download_all(settings: Settings) -> None:
             f"Systran/faster-whisper-{settings.stt_model}",
             local_dir=settings.whisper_dir,
             allow_patterns=WHISPER_FILES,
+        )
+    if missing_phoneme_model(settings):
+        from huggingface_hub import snapshot_download
+
+        rel = settings.phoneme_model_path.relative_to(settings.phoneme_dir).as_posix()
+        print(f"⬇️  Phoneme model ({settings.phoneme_model_variant}) → {settings.phoneme_dir}")
+        snapshot_download(
+            PHONEME_REPO,
+            local_dir=settings.phoneme_dir,
+            allow_patterns=[rel, "vocab.json", "preprocessor_config.json", "config.json"],
         )
     for path in (settings.kokoro_model_path, settings.kokoro_voices_path):
         if not path.exists():

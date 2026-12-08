@@ -2,7 +2,7 @@
 
 import structlog
 
-from octavia.audio.types import VoiceEngines
+from octavia.audio.types import PronunciationEngines, VoiceEngines
 from octavia.config import Settings
 from octavia.context import AppContext
 from octavia.core.clock import RealClock
@@ -28,15 +28,37 @@ async def build_context(settings: Settings) -> AppContext:
     gateway = LLMGateway(db, registry, providers, settings, clock)
     bg_db = await dbmod.connect(settings.database_path)
     voice = build_voice(settings)
+    pronunciation = build_pronunciation(settings) if voice else None
     log.info(
         "context.ready",
         schema_version=version,
         providers=sorted(providers),
         voice=voice is not None,
+        pronunciation=pronunciation is not None,
     )
     return AppContext(
-        settings=settings, db=db, gateway=gateway, clock=clock, bg_db=bg_db, voice=voice
+        settings=settings,
+        db=db,
+        gateway=gateway,
+        clock=clock,
+        bg_db=bg_db,
+        voice=voice,
+        pronunciation=pronunciation,
     )
+
+
+def build_pronunciation(settings: Settings) -> PronunciationEngines | None:
+    """Drill engines, or None. The phoneme model is only loaded on the first /pronounce."""
+    if not settings.pronounce_enabled:
+        return None
+    from octavia.audio.g2p import EspeakG2P
+    from octavia.audio.models import missing_phoneme_model
+    from octavia.audio.phonemes import Wav2Vec2Phonemes
+
+    if missing := missing_phoneme_model(settings):
+        log.warning("pronounce.model_missing", files=[str(p) for p in missing])
+        return None
+    return PronunciationEngines(recognizer=Wav2Vec2Phonemes(settings), g2p=EspeakG2P())
 
 
 def build_voice(settings: Settings) -> VoiceEngines | None:

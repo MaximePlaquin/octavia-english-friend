@@ -7,6 +7,8 @@ audio/stt.py and audio/tts.py implement them, tests use audio/fake.py.
 from dataclasses import dataclass
 from typing import Protocol
 
+from octavia.pronunciation.types import Recognition
+
 
 class VoiceUnavailable(Exception):
     """The engines cannot run (models missing, load failure). Not the user's fault."""
@@ -32,8 +34,25 @@ class SpeechToText(Protocol):
 
 
 class TextToSpeech(Protocol):
-    async def synthesize(self, text: str) -> Speech: ...
+    async def synthesize(self, text: str, *, speed: float | None = None) -> Speech: ...
     async def warm_up(self) -> None: ...
+
+
+class PhonemeRecognizer(Protocol):
+    async def recognize(self, audio: bytes) -> Recognition: ...
+    async def warm_up(self) -> None: ...
+
+
+class G2P(Protocol):
+    async def phonemize_words(self, words: list[str]) -> list[list[str]]: ...
+
+
+@dataclass
+class PronunciationEngines:
+    """Pronunciation drills (V2b): what was said (recognizer) vs what was expected (g2p)."""
+
+    recognizer: PhonemeRecognizer
+    g2p: G2P
 
 
 @dataclass
