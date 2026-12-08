@@ -48,6 +48,20 @@ Le vrai risque, c'est un **bug** (une boucle, un retry infini, un prompt qui gon
 - `/stats` (V1c) affichera le **coût du jour et du mois** à côté de tes progrès en anglais.
 - Les logs de chaque appel LLM incluent les tokens, le coût et la latence.
 
-## 4. À décider au début de la V1a
-- **Choisir les modèles :** vérifier les prix, les quotas gratuits, la politique de données (pas d'entraînement sur tes données) et la qualité, en testant les dialogues de référence de [persona.md](persona.md).
-- **Fixer les plafonds :** quotidien et mensuel.
+## 4. Comparatif des fournisseurs (relevé du 2026-12-08)
+
+Les prix des fournisseurs autres que Claude viennent de sites tiers : ils sont à revérifier sur les pages officielles.
+
+| Fournisseur | Modèle « qualité » (prix entrée / sortie par M) | Coût mensuel estimé | Modèle économique | Confidentialité (API payante) |
+|---|---|---|---|---|
+| Anthropic | Claude Sonnet 5.5 (2 $ / 10 $, lecture du cache 0,10 $) | ~5 € | Claude Haiku 5.5 (0,10 $ / 0,50 $) | Pas d'entraînement : inscrit dans les conditions commerciales |
+| OpenAI | GPT-6.2 Sol (2 $ / 10 $) | ~5 € | GPT-6 Luna (0,10 $ / 0,50 $) | Pas d'entraînement par défaut sur l'API (à revérifier) |
+| Google | Gemini 3.8 Flash (0,75 $ / 3,75 $, puis le double à partir de janvier 2027) | ~2 €, puis ~4 € | — | Free tier exclu (les données servent à améliorer leurs produits) |
+| Mistral | Medium 3.5 (1,50 $ / 7,50 $) ou Large 4 (0,70 $ / 2,10 $) | ~2,5 à 6 € | Small 4 (0,15 $ / 0,60 $) | Hébergé dans l'UE ; désactiver l'option d'entraînement sur l'offre de base |
+| Groq (gratuit) | Modèles open source | 0 € | — | Quotas gratuits instables, pas d'engagement écrit sur l'entraînement |
+
+**Conclusion :** le coût ne départage pas les fournisseurs, c'est la qualité qui tranche → **test à l'aveugle** (ADR-009).
+
+## 5. Les plafonds retenus
+- **Plafonds dans le code :** **1 € par jour** et **15 € par mois** (configurables, jamais plus de 50 €). Mode dégradé à 80 %, refus poli à 100 %.
+- **Ceinture de sécurité supplémentaire :** une **limite de dépense configurée dans la console de chaque fournisseur**. Même si notre code a un bug, l'API refuse de dépasser ce montant.

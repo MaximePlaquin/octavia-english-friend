@@ -35,7 +35,7 @@ Format : contexte, décision, alternatives écartées, conséquences.
 - **Alternatives :** « au moins une fois » (at-least-once), où l'on enregistre après le traitement. On ne perd alors jamais un message, mais on risque des doublons.
 - **Conséquences :** si le bot plante en plein traitement, ce message reste sans réponse, et on préfère ça à une double réponse.
 
-## ADR-007 : Un client LLM écrit à la main avec httpx (2026-12-08, appliqué en V1a)
+## ADR-007 : Un client LLM écrit à la main avec httpx (2026-12-08), remplacée par l'ADR-009
 - **Décision :** environ 30 lignes autour de `/v1/chat/completions` (format compatible OpenAI), avec timeouts et retries codés explicitement.
 - **Alternatives :** les SDK des fournisseurs (un par fournisseur), LiteLLM ou LangChain (des boîtes noires).
 - **Conséquences :** on peut changer de fournisseur en modifiant la config, et tu comprends tout le code.
@@ -49,3 +49,18 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - un prompt ordonné pour profiter du cache.
   Détails dans [cost-strategy.md](cost-strategy.md).
 - **Conséquences :** un bug ne peut pas coûter plus que le plafond, et la qualité reste élevée là où elle compte.
+
+## ADR-009 : Plusieurs fournisseurs LLM, départagés par un test à l'aveugle (2026-12-08)
+- **Contexte :** en décembre 2026, Claude, OpenAI, Gemini et Mistral ont tous un modèle de qualité qui coûterait entre 2 et 6 €/mois pour notre usage. Le prix ne départage donc personne. Le critère décisif, la qualité d'Octavia (naturel, corrections, explications en français), ne se lit pas dans une grille tarifaire. Et comme l'assistant qui développe ce projet est lui-même Claude, il y a un risque de biais.
+- **Décision :**
+  - une interface de fournisseur à nous, dans `llm/`, avec deux adaptateurs :
+    - **Anthropic natif**, via le SDK officiel `anthropic`, pour avoir le cache de prompt ;
+    - **compatible OpenAI**, via `httpx`, qui couvre OpenAI, Gemini, Mistral et Groq ;
+  - le choix du modèle se fait par configuration et par rôle (`tutor`, `degraded`, `analyst`) ;
+  - le modèle d'Octavia est choisi par un **test comparatif à l'aveugle** : mêmes prompt et dialogues de référence, réponses anonymisées, notées par l'utilisateur, puis révélées avec le coût et la latence de chaque modèle.
+- **Ce que ça modifie :** l'ADR-007 (un seul client HTTP écrit à la main) est remplacée par cette décision. L'adaptateur compatible OpenAI reste écrit à la main.
+- **Alternatives :** choisir un modèle sur la foi des benchmarks publics, ou passer par une passerelle comme LiteLLM ou OpenRouter (une dépendance et un intermédiaire de plus qui voit les données).
+- **Conséquences :**
+  - on peut changer de modèle sans toucher au code, et profiter des baisses de prix ;
+  - il faut une clé API et un plafond de dépense dans la console de chaque fournisseur testé ;
+  - l'évaluation devient un outil réutilisable : on relancera ce même test à chaque changement de prompt ou de modèle.
