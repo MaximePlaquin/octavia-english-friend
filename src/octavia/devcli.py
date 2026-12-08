@@ -5,6 +5,7 @@ Commands: /debug (last call details) · /cost (spend) · /new (new session) · /
 """
 
 import asyncio
+import contextlib
 import sys
 
 from pydantic import ValidationError
@@ -55,7 +56,10 @@ async def _main() -> None:
     try:
         while True:
             try:
-                text = (await asyncio.to_thread(input, "you › ")).strip()
+                # Blocking input() on purpose: nothing else runs while we wait for the user.
+                # (In a worker thread, Ctrl+C would cancel the task but leave the thread stuck
+                # in input(), and the process would hang on exit.)
+                text = input("you › ").strip()
             except (EOFError, KeyboardInterrupt):
                 break
             if not text:
@@ -79,4 +83,7 @@ async def _main() -> None:
 
 
 def run() -> None:
-    asyncio.run(_main())
+    # Ctrl+C during an LLM call: the context is already closed by `finally` in _main.
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(_main())
+    print("\nbye 👋")
