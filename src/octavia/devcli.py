@@ -1,7 +1,8 @@
 """Chat with Octavia in the terminal, without Telegram: `uv run octavia-chat`.
 
 Same database, same budget, same orchestrator as the bot (sessions are kept apart by channel).
-Commands: /debug (last call details) · /cost (spend) · /new (new session) · /quit
+Commands: /debug (last call details) · /cost (spend) · /new (new session, analysed right away)
+/analyze [id] (re-run the analyst) · /memory (what Octavia remembers) · /forget <id> · /quit
 """
 
 import asyncio
@@ -13,13 +14,15 @@ from pydantic import ValidationError
 from octavia.bootstrap import build_context, close_context
 from octavia.config import Settings
 from octavia.context import AppContext
+from octavia.core.analysis import AnalysisOutcome, analyze_session, forget_session
+from octavia.core.analysis_worker import sweep_once
+from octavia.core.memory_view import load_snapshot, render_report, render_summary
 from octavia.core.orchestrator import handle_user_text
-from octavia.core.sessions import close_open_session
 from octavia.llm.pricing import micros_to_eur
 from octavia.logging_setup import setup_logging
-from octavia.memory import repo_llm_calls
+from octavia.memory import repo_llm_calls, repo_sessions
 
-HELP = "Commands: /debug · /cost · /new · /quit"
+HELP = "Commands: /debug · /cost · /new · /analyze [id] · /memory · /forget <id> · /quit"
 
 
 async def _debug(ctx: AppContext) -> str:
@@ -44,6 +47,32 @@ async def _cost(ctx: AppContext) -> str:
     )
 
 
+def _describe(o: AnalysisOutcome) -> str:
+    if o.status == "ok":
+        dropped = f" · {sum(o.dropped.values())} dropped" if o.dropped else ""
+        return (
+            f"(session {o.session_id} analysed: {o.errors} errors · {o.expressions} expressions "
+            f"· {o.facts} facts{dropped} · {o.calls} call(s) · {o.cost_eur_micros / 1e6:.4f} €)"
+        )
+    reason = f" ({o.reason})" if o.reason else ""
+    return f"(session {o.session_id}: {o.status}{reason})"
+
+
+async def _analyze(ctx: AppContext, arg: str) -> str:
+    """/analyze: the open cli session (closed first), else the last one; or a given id."""
+    if arg:
+        if not arg.isdigit():
+            return "Usage: /analyze [session id]"
+        sid = int(arg)
+    else:
+        last = await repo_sessions.last_for_channel(ctx.db, "cli")
+        if last is None:
+            return "(no cli session yet)"
+        sid = int(last["id"])
+    print(f"(analysing session {sid}…)")
+    return _describe(await analyze_session(ctx, sid, force=True))
+
+
 async def _main() -> None:
     try:
         settings = Settings()  # type: ignore[call-arg]
@@ -53,6 +82,10 @@ async def _main() -> None:
     setup_logging("WARNING" if settings.log_level == "INFO" else settings.log_level, "console")
     ctx = await build_context(settings)
     print(f"💬 Octavia (terminal). {HELP}\n")
+    if settings.analyst_enabled:
+        # No background task here (input() blocks): catch up on finished sessions at start.
+        for outcome in await sweep_once(ctx):
+            print(_describe(outcome))
     try:
         while True:
             try:
@@ -73,8 +106,26 @@ async def _main() -> None:
             elif text == "/cost":
                 print(await _cost(ctx))
             elif text == "/new":
-                await close_open_session(ctx.db, "cli", ctx.clock.now())
+                current = await repo_sessions.find_open(ctx.db, "cli")
+                if current is not None and settings.analyst_enabled:
+                    print(f"(analysing session {current['id']}…)")
+                    print(_describe(await analyze_session(ctx, int(current["id"]), force=True)))
+                elif current is not None:
+                    await repo_sessions.close_session(
+                        ctx.db, current["id"], ctx.clock.now().isoformat(timespec="seconds")
+                    )
                 print("(new session)")
+            elif text.startswith("/analyze"):
+                print(await _analyze(ctx, text.removeprefix("/analyze").strip()))
+            elif text == "/memory":
+                snap = await load_snapshot(ctx.db, ctx.clock.now(), settings)
+                print(render_report(snap))
+                print("\n--- summary for Octavia's prompt (V1c) ---")
+                print(render_summary(snap) or "(empty)")
+            elif text.startswith("/forget"):
+                arg = text.removeprefix("/forget").strip()
+                ok = arg.isdigit() and await forget_session(ctx, int(arg))
+                print(f"(session {arg} forgotten)" if ok else "Usage: /forget <session id>")
             else:
                 reply = await handle_user_text(ctx, text, "cli")
                 print(f"\noctavia › {reply.text}\n")
