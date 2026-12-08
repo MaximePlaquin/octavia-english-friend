@@ -87,6 +87,20 @@
 
 **Deux connexions SQLite :** `ctx.db` pour les handlers et la passerelle, `ctx.bg_db` pour l'analyste. Une connexion SQLite = une transaction : si l'analyste partageait celle des handlers, un `commit` ou un `rollback` de l'un emporterait les écritures de l'autre. Règle : jamais de transaction ouverte pendant un appel LLM.
 
+## En arrière-plan : Octavia écrit en premier (V3)
+
+1. Le **`ProactiveWorker`** (sa propre connexion SQLite) appelle `run_proactive_once()` chaque minute.
+2. `due_job()` (pure) décide : bonne fenêtre horaire ? rien d'envoyé aujourd'hui ? pas encore pratiqué ? pas en train d'espacer ?
+3. **Réservation** de la journée (`proactive_sends`), **puis** rédaction : `select_brief()` (le sujet), Haiku (le texte) ou un modèle de repli.
+4. **Dernière vérification :** si tu as écrit entre-temps, on n'envoie rien. Sinon, envoi via le port `Sender` (`TelegramSender`), puis enregistrement du message sans session.
+5. **Quand tu réponds,** `handle_user_text` rattache ce message comme premier tour de la nouvelle session.
+
+| Module | Rôle |
+|---|---|
+| `core/proactive.py` | Pur : `due_job`, `select_brief`, consignes, modèles de texte, validation, bilan hebdo |
+| `core/proactive_worker.py` | `compose`, `run_proactive_once`, `nudge_command`, `ProactiveWorker`, le port `Sender` |
+| `memory/repo_proactive.py` | `proactive_sends`, `app_prefs`, dernière pratique, rattachement du message d'ouverture |
+
 ## Carte des garde-fous
 
 | Garde-fou | Où | État |
@@ -98,6 +112,7 @@
 | Plafonds en € (jour et mois), vérifiés **avant** l'appel sur le pire cas | `core/budget.py`, `core/llm_gateway.py` | ✅ V1a |
 | Mode dégradé à 80 % | `core/llm_gateway.py` | ✅ V1a |
 | `max_tokens` par appel | `TUTOR_MAX_TOKENS` | ✅ V1a |
+| Envois proactifs sans doublon (réservés avant envoi, au plus 1 par jour) | `proactive_sends` (`dedupe_key`, `local_date` uniques) | ✅ V3 |
 | Une seule couche de retries, bornée, et un délai maximal absolu | SDK / `llm/retry.py`, `asyncio.timeout` | ✅ V1a |
 | Coût pessimiste enregistré pour les appels échoués | `core/llm_gateway.py` | ✅ V1a |
 | Pas de boucle d'outils | conception (aucun outil) | ✅ V1a |

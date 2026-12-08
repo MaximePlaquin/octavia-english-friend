@@ -53,12 +53,16 @@
   - calibrer les seuils sur tes propres enregistrements (`/attempt` dans le terminal) ;
   - plus tard, l'accent tonique et l'intonation.
 
-## V3 : la proactivité
-- **Contenu :**
-  - un défi quotidien ciblé sur tes erreurs ;
-  - des relances personnelles (« *how did it go?* ») ;
-  - un bilan hebdomadaire.
-- **Garde-fou :** aucun envoi en double.
+## ✅ V3 : la proactivité (2026-12-08)
+- **Octavia t'écrit en premier** chaque soir (19 h par défaut, réglable avec `/nudge`), seulement les jours où vous n'avez pas encore parlé.
+- **Le sujet est choisi** parmi :
+  - une relance sur un événement de ta vie (« *how did it go?* ») ;
+  - un mini-défi sur ton point faible ;
+  - une invitation à `/pronounce` ;
+  - une expression à réutiliser ;
+  - une ouverture légère.
+- **Le dimanche,** un bilan de ta semaine.
+- **Garde-fous :** au plus un message par jour, réservé avant l'envoi (jamais de doublon), pas la nuit, espacement si tu ne réponds pas, et pause automatique si tu bloques le bot (ADR-021).
 
 ## V4 : le mode entretien et la production
 - Le mode `/interview` (recruteuse américaine, puis débrief).

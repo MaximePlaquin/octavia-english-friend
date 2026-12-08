@@ -166,6 +166,19 @@ uv run octavia-voice check
    - `/pronounce` ;
    - `/attempt ~/Desktop/essai.m4a` : affiche le retour, et les phonèmes attendus et entendus.
 
+## 12. Octavia écrit en premier (V3)
+
+1. **L'aperçu dans le terminal** (`uv run octavia-chat`) :
+   - `/nudge due` : dit si un message serait envoyé maintenant, et pourquoi ;
+   - `/nudge preview` : rédige un message du jour sans l'envoyer (environ 0,0001 €) ;
+   - `/nudge weekly` : montre le bilan de la semaine.
+2. **Un vrai envoi :** mets `NUDGE_TIME` 2 minutes plus tard dans `.env` (par exemple `NUDGE_TIME=16:42`), relance `uv run octavia` et n'écris rien. Le message arrive dans la minute qui suit l'heure, et le log `proactive.sent` apparaît.
+3. **Pas de doublon :** relance le bot, aucun second message n'arrive. Vérifie avec `sqlite3 data/octavia.db "select local_date, status, content_kind, text_source from proactive_sends"`.
+4. **La continuité :** réponds au message, même une heure plus tard. Octavia enchaîne sur ce qu'elle t'a écrit, sans te re-saluer.
+5. **Le silence :** si tu as déjà parlé à Octavia dans la journée, elle ne t'écrit pas.
+6. **Dans Telegram :** `/nudge` (l'état), `/nudge 18:30`, `/nudge off`, `/nudge on`.
+7. **Remets ensuite ton heure** dans `.env` (19:00 par défaut, ou supprime la ligne).
+
 ## Tests automatiques
 ```bash
 uv run pytest

@@ -205,3 +205,32 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - Kokoro est « trop parfait » : le vrai calibrage se fera sur tes enregistrements. Les phonèmes sont gardés à chaque essai pour ajuster les seuils plus tard.
   - L'accent tonique et l'intonation ne sont pas évalués.
   - espeak-ng est sous GPL-3 : c'est sans conséquence pour un usage personnel non distribué.
+
+## ADR-021 : Octavia écrit en premier, au plus une fois par jour (2026-12-08)
+- **Décision :**
+  - **Un `ProactiveWorker` asyncio** (comme l'ADR-015) se pose chaque minute une seule question : « un message est-il dû, et pas encore envoyé ? ». Il a sa propre connexion SQLite.
+  - **Quand :**
+    - à 19 h (heure de Paris) par défaut, avec une fenêtre de rattrapage jusqu'à 22 h si le bot était éteint, et jamais la nuit (de 07 h à 23 h uniquement, donc jamais sur un changement d'heure) ;
+    - **pas** si tu as déjà pratiqué sur Telegram aujourd'hui (message ou exercice de prononciation) ;
+    - pas en pleine conversation ;
+    - après 3 messages sans réponse, il espace à un message tous les 3 jours.
+  - **Au plus une fois (ADR-006) :**
+    - la journée est **réservée** en base (`proactive_sends`, `dedupe_key` et `local_date` uniques) **avant** la rédaction et l'envoi ;
+    - un plantage entre les deux laisse une ligne `pending`, qui devient `abandoned` ;
+    - un échec n'est pas retenté (un délai dépassé est ambigu, le message est peut-être arrivé) ;
+    - mieux vaut perdre un message qu'en envoyer deux.
+  - **Quoi :** c'est Python qui décide du sujet, de façon déterministe et testable :
+    - une relance due (« *How did the interview go?* ») passe en premier, une seule fois par fait ;
+    - sinon on alterne, jamais le même type deux jours de suite : mini-défi sur ton point faible, invitation à `/pronounce`, expression à réutiliser, ou ouverture légère.
+  - **Comment :** Haiku rédige, avec le persona en cache (même texte que `tutor_system.md`), la mémoire, `prompts/nudge_system.md` et la consigne du jour. Le texte est validé (moins de 45 mots, pas de 💡, pas de fuite du type « *my notes* »). S'il pose plusieurs questions, on coupe après la première.
+  - **La solution de repli :** un modèle de texte écrit à l'avance, en cas d'erreur, de refus du budget, de zone dégradée (`defer_on_degrade`) ou de sortie invalide. Le message ne disparaît donc jamais en silence.
+  - **Coût :** environ 0,0001 € par message, soit environ 0,003 € par mois.
+  - **Le bilan du dimanche** remplace le message du jour. Il est fait de modèles de texte uniquement : les chiffres viennent de Python, ils ne peuvent pas être inventés.
+  - **La continuité :** le message d'Octavia est stocké sans session. Quand tu réponds (jusqu'à 12 h plus tard), il devient le premier tour de la nouvelle session, précédé d'une note `(You texted me first…)`, car une conversation doit commencer par un tour utilisateur. Le prompt tuteur gagne une ligne : « ne pas re-saluer ». L'ancienne version est gelée dans `tutor_system_v4.md`.
+  - **`/nudge` :** `on`, `off` ou `HH:MM`, stocké dans `app_prefs`, qui l'emporte sur `.env`. Si tu bloques le bot (erreur 403), les messages sont mis en pause automatiquement.
+  - **Le port `Sender` :** `core/` reste sans `telegram`, et `TelegramSender` vit dans `bot/send.py`.
+  - **`llm_calls`** est reconstruite (migration 0006) pour accepter `purpose='proactive'` : SQLite ne sait pas modifier une contrainte `CHECK`.
+- **Alternatives :**
+  - APScheduler ou la JobQueue (une dépendance, et un état en mémoire) ;
+  - ouvrir une session au moment de l'envoi (elle serait fermée au bout de 20 min, et l'analyste verrait une session sans message de ta part) ;
+  - des modèles de texte seulement (répétitifs en 2 semaines, et c'est la répétition qui donne l'impression de spam).

@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import dataclasses
 
 import structlog
 from telegram import BotCommand, Update
@@ -20,6 +21,7 @@ from octavia.config import Settings
 from octavia.context import AppContext
 from octavia.core.analysis_worker import AnalysisWorker
 from octavia.core.proactive_worker import ProactiveWorker
+from octavia.memory import db as dbmod
 
 log = structlog.get_logger()
 
@@ -44,7 +46,10 @@ def build_application(settings: Settings) -> Application:
             worker.start()
             app.bot_data["worker"] = worker
         if settings.nudge_enabled:  # Octavia texts first, at most once a day (V3)
-            proactive = ProactiveWorker(ctx, TelegramSender(app.bot, settings.allowed_user_id))
+            # Its own SQLite connection: one connection = one transaction, and the analyst
+            # already uses ctx.bg_db (see ADR-017).
+            own = dataclasses.replace(ctx, bg_db=await dbmod.connect(settings.database_path))
+            proactive = ProactiveWorker(own, TelegramSender(app.bot, settings.allowed_user_id))
             proactive.start()
             app.bot_data["proactive"] = proactive
         if ctx.voice is not None:
@@ -70,6 +75,8 @@ def build_application(settings: Settings) -> Application:
         proactive: ProactiveWorker | None = app.bot_data.get("proactive")
         if proactive:
             await proactive.stop()
+            if proactive.ctx.bg_db is not None:
+                await proactive.ctx.bg_db.close()
         ctx: AppContext | None = app.bot_data.get("ctx")
         if ctx:
             await close_context(ctx)

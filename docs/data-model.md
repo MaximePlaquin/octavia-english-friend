@@ -14,6 +14,7 @@
 | 1 | `0001_init.sql` | `processed_updates`, `messages` |
 | 2 | `0002_sessions_llm_calls.sql` | `sessions`, `llm_calls`, colonne `messages.session_id` |
 | 3 | `0003_memory.sql` | `analyst_runs`, `error_occurrences`, `expressions`, `expression_uses`, `personal_facts`, `session_metrics` |
+| 6 | `0006_proactive.sql` | `proactive_sends`, `app_prefs`, `llm_calls` reconstruite (purpose `proactive`) |
 | 5 | `0005_pronunciation.sql` | `pronunciation_drills`, `pronunciation_attempts`, `pronunciation_sound_results` (ADR-020) |
 | 4 | `0004_session_memory_block.sql` | colonne `sessions.memory_block` (le résumé de mémoire figé pour la session, ADR-018) |
 
@@ -84,11 +85,17 @@
 
 Les phrases lues ne vont **jamais** dans `messages` : l'analyste ne doit pas les prendre pour tes propres phrases.
 
+## Tables ajoutées en V3 (Octavia écrit en premier)
+
+| Table | Rôle |
+|---|---|
+| `proactive_sends` | Un message proactif par jour au plus : `dedupe_key` (`daily:2026-12-09`) et `local_date` uniques. La ligne est **réservée avant** l'envoi. Statut `pending` → `sent`, `failed` (`blocked`, `network`, `user_active`, `internal`) ou `abandoned`. Contient aussi le sujet (`content_kind`, `target`), l'origine du texte (`llm` ou `template`), le message enregistré, et la session à laquelle ta réponse l'a rattaché |
+| `app_prefs` | Les réglages changés depuis le chat (`/nudge`) : `nudge_enabled`, `nudge_time`, `nudge_paused_reason`. Ils l'emportent sur `.env` |
+
 ## Tables prévues
 
 | Table | Rôle | Jalon |
 |---|---|---|
-| `proactive_sends` | Envois proactifs, avec une clé `dedupe_key UNIQUE` (pas de doublon) | V3 |
 | `interview_feedback` | Débriefs du mode entretien | V4 |
 
 **Taxonomie d'erreurs (fermée) :** `calque`, `false_friend`, `basic_vocabulary`, `collocation`, `phrasal_idiom`, `tense`, `preposition`, `article`, `naturalness`.

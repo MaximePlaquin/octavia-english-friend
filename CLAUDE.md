@@ -44,9 +44,10 @@ src/octavia/
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
   metrics/        local metrics: MATTR, French share, decayed weakness scores
   core/voice.py   handle_user_voice: STT → handle_user_text → TTS (ADR-019)
+  core/proactive.py, proactive_worker.py   V3: when/what to text first (pure) + worker, Sender port, /nudge (ADR-021)
   core/drill.py   /pronounce read-aloud drills: state in SQLite, routing of voice notes (ADR-020)
   pronunciation/  pure logic: phones (IPA classes), align, assess (known confusions), feedback, bank/select, data/*.toml
-  devcli.py       terminal chat (/debug /cost /new /stats /pronounce /attempt /analyze /memory /forget)
+  devcli.py       terminal chat (/debug /cost /new /stats /pronounce /attempt /nudge /analyze /memory /forget)
   audio/          types (ports), stt (faster-whisper), tts (Kokoro), codec (PyAV), phonemes (wav2vec2 ONNX) + ctc + g2p (espeak), text, models, cli, fake
 tests/            pytest, temp DB, no network
 docs/             architecture, decisions (ADR), persona, data model, roadmap, setup, cost strategy, learning notes
@@ -58,7 +59,7 @@ Rule: `core/` must never import `telegram`.
 ```bash
 uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
-uv run octavia-chat                           # terminal chat (/debug /cost /new /stats /pronounce /attempt /analyze /memory /forget)
+uv run octavia-chat                           # terminal chat (/debug /cost /new /stats /pronounce /attempt /nudge /analyze /memory /forget)
 uv run octavia-voice setup|check              # download / test the local voice models
 uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
 uv run octavia-bakeoff run --prompts v2,current  # blind prompt A/B on the tutor model
@@ -99,7 +100,7 @@ sqlite3 data/octavia.db                       # inspect the DB
 | Analyst deferred in the degraded budget zone; tiny sessions skipped | done (V1b) |
 | Analyst excerpts verified against the transcript (anti-hallucination) | done (V1b) |
 | Background writes on `ctx.bg_db` in one transaction; never a transaction across an LLM call | done (V1b) |
-| Proactive sends deduplicated | V3 |
+| Proactive sends deduplicated (claimed before send, ≤ 1 per local day) | done (V3) |
 
 ## Workflow rules (IMPORTANT)
 - **Language:** talk to the user in **French**.
@@ -126,4 +127,6 @@ sqlite3 data/octavia.db                       # inspect the DB
   - Validated by the user on Telegram (2026-12-08): ~6 s per voice turn, prompt cache hit, ~0.0001 €/reply.
 - **V2b** (pronunciation): ✅ `/pronounce` read-aloud drills, local phoneme recognition, deterministic feedback, 0 € (ADR-020). 167 tests; self-test in `octavia-voice check`.
   - **Pending:** calibration on the user's real recordings (docs/setup.md §11).
-- **Next:** V3 (proactive: daily nudge, follow-ups, weekly review). See [docs/roadmap.md](docs/roadmap.md).
+- **V3** (proactive): ✅ Octavia texts first once a day (follow-ups, challenges, /pronounce invites), Sunday review, `/nudge`, at-most-once (ADR-021). 193 tests.
+  - **Pending:** the user's real check (docs/setup.md §12).
+- **Next:** V4 (`/interview` mode, Docker, VPS, encrypted backups). See [docs/roadmap.md](docs/roadmap.md).
