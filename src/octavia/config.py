@@ -4,12 +4,19 @@ Single source of truth for configuration: the rest of the code never calls `os.g
 Everything is validated once at startup, so a bad config fails fast with a clear message.
 """
 
+from datetime import time
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def nudge_time_ok(t: time, window_minutes: int) -> bool:
+    """Daytime only: no 3 a.m. pings, and never across midnight or a DST change."""
+    start = t.hour * 60 + t.minute
+    return start >= 7 * 60 and start + window_minutes <= 23 * 60
 
 
 class Settings(BaseSettings):
@@ -107,6 +114,21 @@ class Settings(BaseSettings):
     pronounce_half_life_days: float = Field(default=14, gt=0)
     pronounce_explore: float = Field(default=0.25, ge=0, le=1)
 
+    # --- Proactive messages (V3): Octavia texts first, at most once a day ---
+    nudge_enabled: bool = True  # kill switch: the proactive worker is not started
+    nudge_time: time = time(19, 0)  # local time (TZ_NAME); /nudge HH:MM overrides it
+    nudge_window_minutes: int = Field(default=180, ge=15, le=300)  # missed slot: until 22:00
+    nudge_reply_window_hours: float = Field(default=12, gt=0)  # opener attached to the reply
+    nudge_max_unanswered: int = Field(default=3, ge=1)  # then back off
+    nudge_backoff_days: int = Field(default=3, ge=1)
+    nudge_llm_enabled: bool = True  # False: templates only (0 €)
+    nudge_max_words: int = Field(default=45, ge=10, le=80)
+    nudge_max_tokens: int = Field(default=150, gt=0, le=400)
+    followup_max_age_days: int = Field(default=7, ge=0)
+    weekly_review_enabled: bool = True
+    weekly_review_weekday: int = Field(default=6, ge=0, le=6)  # 0 = Monday, 6 = Sunday
+    proactive_tick_seconds: float = Field(default=60, ge=5)
+
     @property
     def phoneme_dir(self) -> Path:
         return self.models_dir / "wav2vec2-lv-60-espeak"
@@ -127,6 +149,12 @@ class Settings(BaseSettings):
     @property
     def kokoro_voices_path(self) -> Path:
         return self.models_dir / "kokoro" / "voices-v1.0.bin"
+
+    @model_validator(mode="after")
+    def _nudge_window_in_daytime(self) -> "Settings":
+        if not nudge_time_ok(self.nudge_time, self.nudge_window_minutes):
+            raise ValueError("NUDGE_TIME + NUDGE_WINDOW_MINUTES must stay between 07:00 and 23:00")
+        return self
 
     @model_validator(mode="after")
     def _similarity_order(self) -> "Settings":
