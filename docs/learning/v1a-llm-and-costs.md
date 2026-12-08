@@ -54,6 +54,21 @@ Une réponse n'est vraiment valable que si le modèle a **terminé** (`end_turn`
 
 Chaque fournisseur a son vocabulaire, que l'adaptateur **normalise**.
 
+## 8. Écrire un prompt pour un petit modèle
+Un petit modèle comme Haiku suit bien les règles **nettes et peu nombreuses**, et moins bien les nuances (« *sometimes*, *not every message* »).
+- **Les règles importantes au début, une checklist à la fin :** les modèles prêtent plus d'attention au début et à la fin d'un long prompt.
+- **Des exemples, bons et mauvais :** un « mauvais exemple » avec l'explication de ce qui cloche (« *it points out the mistake, asks two questions* ») est souvent plus parlant qu'une règle abstraite.
+- **Des limites chiffrées :** « moins de 60 mots », « 10 mots maximum » marchent mieux que « court ».
+- **Ne jamais copier les scénarios de test dans le prompt :** sinon on mesure la mémoire du modèle, pas sa compétence. C'était le cas de la v1.
+- **Savoir s'arrêter :** de v2 à v3, le gain était faible. Au-delà, c'est la limite du modèle, pas du prompt.
+
+## 9. L'A/B de prompt : ne changer qu'une seule variable
+- **Même modèle, mêmes scénarios, un seul changement :** le prompt. Sinon on ne sait pas ce qui explique la différence.
+- **Une version de référence figée :** `tutor_system_v1.md` est une copie exacte, vérifiée par un test sur son empreinte (`b4a4fec02ed3`).
+- **Des mesures objectives en plus des notes :** taux de 💡, questions multiples… Elles se calculent sans humain et révèlent les régressions.
+- **Plusieurs tirages :** un modèle ne répond pas deux fois pareil. Deux tirages ont montré que v3 posait parfois deux questions, ce qu'un seul n'aurait pas révélé.
+- **Dans le code :** `reply_checks` et `parse_prompt_variants` dans `evals/bakeoff.py`.
+
 ## Pour aller plus loin
 - **Lire dans cet ordre :** `llm/types.py`, `core/llm_gateway.py`, `llm/providers/anthropic.py`, `core/orchestrator.py`.
 - **Exercice :** ajoute une commande `/model` à la CLI de dev, qui affiche le modèle et le rôle du dernier appel.

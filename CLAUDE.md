@@ -12,7 +12,7 @@ Docs index: [docs/README.md](docs/README.md).
 ## Persona (summary; full spec in [docs/persona.md](docs/persona.md))
 - **Who she is:** Octavia, ~35, American; spent years in Paris tech, now a software engineer in New York.
   Into tech and fashion, coquette, brilliant, cheerful. Acts as a **native friend**, not a teacher.
-- **How she corrects:** mostly by recasting, plus at most one short "💡 a native would say…" block.
+- **How she corrects:** silent recast (never points out a mistake in the body), plus a rare one-line "💡 A native would say: "…" <why ≤10 words>". 2–4 sentences, under 60 words, one question (ADR-014).
 - **French:** switches briefly only when the user needs it, then goes back to English, and explains FR→EN contrasts.
 
 ## Stack and key decisions (see [docs/decisions.md](docs/decisions.md))
@@ -38,7 +38,7 @@ src/octavia/
   core/           orchestrator, llm_gateway (ONLY path to an LLM), budget, sessions, history, tokens, clock
   llm/            types, errors, registry (models.toml), pricing, retry, providers/{anthropic,openai_compat,fake}
   agents/         tutor.py (builds the tutor ChatRequest)
-  prompts/        tutor_system.md (+ loader with content-hash version)
+  prompts/        tutor_system.md (+ frozen tutor_system_vN.md for evals only; loader with content-hash version)
   evals/          bakeoff.py (blind model comparison); scenarios in /evals/tutor_scenarios.toml
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
   devcli.py       terminal chat
@@ -55,6 +55,7 @@ uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
 uv run octavia-chat                           # chat with Octavia in the terminal (/debug /cost /new)
 uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
+uv run octavia-bakeoff run --prompts v2,current  # blind prompt A/B on the tutor model
 uv run pytest                                 # tests
 uv run ruff check --fix . && uv run ruff format .
 sqlite3 data/octavia.db                       # inspect the DB
@@ -94,7 +95,7 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **Language:** talk to the user in **French**.
 - **Plan, then code:**
   - Before coding a milestone or any non-trivial change, plan with the **Plan subagent**.
-  - Present the plan and **wait for the user's validation**.
+  - Then **proceed on your own judgment** (user's request, 2026-12-08): the user gave all the requirements. Only ask when a decision is truly theirs (spending beyond the plan, a new dependency, something irreversible), and keep questions short.
 - **Teach:** after each step, explain the key concepts. The user's goal is to level up.
 - **Docs:**
   - Update docs and the ADR log in the same change as the code.
@@ -108,5 +109,6 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **V1a** (Octavia talks):
   - Code done, 66 tests green.
   - Blind bake-off done (2026-12-08, ADR-013): **tutor = Haiku 5.5**, analyst = Sonnet 5.5 (V1b).
-  - **Pending:** the manual tests in docs/setup.md §7.
+  - Tutor prompt v3 (ADR-014), chosen by a blind prompt A/B with automatic checks.
+  - **Pending:** the remaining manual tests in docs/setup.md §7 (degraded mode, sessions, invalid key).
 - **Next:** V1b (end-of-session analyst + memory). See [docs/roadmap.md](docs/roadmap.md).

@@ -71,6 +71,12 @@ uv run octavia-bakeoff reveal <dossier>
 ```
 5. Mets le modèle gagnant dans `[roles] tutor = "…"` du fichier `config/models.toml`.
 
+**Comparer deux versions du prompt** (même modèle, à l'aveugle) : fige l'ancienne version dans `src/octavia/prompts/tutor_system_vN.md`, modifie `tutor_system.md`, puis :
+```bash
+uv run octavia-bakeoff run --prompts vN,current
+```
+Le rapport ajoute des mesures automatiques (phrases, taux de 💡, 💡 sans faute, questions multiples). `--model` choisit le modèle (par défaut : celui du rôle `tutor`).
+
 ## 7. Tests manuels de la V1a
 
 1. **Discuter dans le terminal :**
@@ -80,6 +86,7 @@ uv run octavia-chat
    - Les réponses font 2 à 4 phrases, en anglais américain, avec des corrections discrètes.
    - « *Yesterday I have go to a meetup* » → la bonne forme est reprise dans sa réponse, avec au plus un encart 💡.
    - « je comprends pas » → courte explication en français, puis retour à l'anglais.
+   - « *i is good* » → la bonne forme est reprise sans être signalée ; un message sans faute ne reçoit aucun 💡 ; une seule question par réponse.
 2. **Commandes de la CLI :**
    - `/debug` : tokens, cache et coût du dernier appel. À partir du 2e message, `cache_read` doit être supérieur à 0.
    - `/cost` : dépense du jour et du mois.

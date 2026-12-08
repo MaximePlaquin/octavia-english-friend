@@ -98,4 +98,24 @@ Format : contexte, décision, alternatives écartées, conséquences.
 - **Alternatives :** Sonnet pour le tuteur (environ 2 € de plus par mois, mais moins bien noté à l'aveugle) ; un mini-test de précision des corrections avant de trancher (jugé inutile par l'utilisateur).
 - **Limites :**
   - 6 scénarios d'un seul tour, c'est peu. Le choix sera réévalué si Octavia rate trop d'erreurs ou perd sa personnalité dans les longues conversations ; repasser sur Sonnet ne demande qu'une ligne dans `config/models.toml` ;
-  - tous les modèles dépassent la cible de longueur (4,7 phrases en moyenne pour Haiku, contre 2 à 4 visées) : c'est à corriger dans le prompt.
+  - tous les modèles dépassent la cible de longueur (4,7 phrases en moyenne pour Haiku, contre 2 à 4 visées) : c'est à corriger dans le prompt → fait dans l'ADR-014.
+
+## ADR-014 : Prompt tuteur v3 et A/B de prompts à l'aveugle (2026-12-08)
+- **Contexte :** avec le prompt de l'ADR-013 (v1), Haiku corrigeait **deux fois** (dans le message, puis dans le 💡), mettait un 💡 dans presque chaque réponse, avec un « pourquoi » long et parfois faux, et posait souvent deux questions.
+- **Décision :**
+  - le prompt `tutor_system.md` est réécrit pour un petit modèle : **cinq règles strictes en tête** (court, une question, jamais de faute signalée dans le message, 💡 rare, texte simple), un **format de 💡 fixe** (une phrase citée + 10 mots maximum), des **exemples bons et mauvais** qui ne reprennent aucun scénario de test, et une **checklist finale** ;
+  - le bake-off sait comparer deux **prompts** sur un même modèle (`run --prompts v1,current`), toujours à l'aveugle, avec des **mesures automatiques** (phrases, taux de 💡, 💡 sans faute, questions multiples, longueur du « pourquoi ») ;
+  - les anciennes versions restent figées dans `prompts/tutor_system_vN.md`, pour l'évaluation uniquement : la production ne charge que `tutor_system.md`.
+- **Résultats (Haiku 5.5, 9 scénarios, 2 tirages par comparaison, ~0,01 € au total) :**
+
+  | Version | Phrases (corps) | 💡 | 💡 sans faute | > 1 question | « Pourquoi » (mots) |
+  |---|---|---|---|---|---|
+  | v1 (ADR-013) | 3,7 | 78–89 % | 2 | 33–44 % | 22–33 |
+  | v2 | 3,2–3,6 | 44 % | 0 | 0 % | 7–9 |
+  | **v3 (retenue)** | 3,2–3,9 | 44 % | 0 | 0–22 % | 7–9 |
+
+  v3 = v2 + un plafond de 60 mots, la question en dernière phrase, l'explication en français qui se termine en anglais, et un seul correctif en mode entretien. Elle est plus courte que v2 (~50 mots contre 54–61 en moyenne), mais a produit une réponse à deux questions sur 18.
+- **Limites :**
+  - les mesures automatiques sont des heuristiques, et 2 tirages restent un petit échantillon ;
+  - certaines limites viennent du modèle, pas du prompt : un « pourquoi » parfois approximatif, une coquille en français, le retour à l'anglais pas toujours respecté. L'analyste (V1b, Sonnet) rattrapera les erreurs non relevées en conversation.
+- **Rapports :** `docs/evals/*-tutor-prompt_ab.md`.
