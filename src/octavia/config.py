@@ -58,10 +58,27 @@ class Settings(BaseSettings):
     usd_to_eur: float = Field(default=1.0, gt=0)
     bakeoff_cap_eur: float = Field(default=0.5, gt=0, le=5)
 
+    # --- Analyst & memory (V1b) ---
+    analyst_enabled: bool = True  # kill switch: no background worker, no analyst calls
+    analyst_max_tokens: int = Field(default=3000, gt=0, le=8000)
+    analyst_transcript_token_budget: int = Field(default=8000, gt=0)
+    analyst_timeout_s: float = Field(default=90, gt=0)  # per provider attempt (long JSON)
+    analyst_hard_deadline_s: float = Field(default=180, gt=0)  # retries included
+    analyst_min_user_messages: int = Field(default=3, ge=1)  # below: skipped, no call
+    analyst_min_user_words: int = Field(default=15, ge=1)
+    analyst_max_attempts: int = Field(default=3, ge=1, le=5)
+    analyst_retry_minutes: int = Field(default=30, gt=0)  # back-off after a failure/deferral
+    analyst_max_age_days: int = Field(default=14, gt=0)  # older sessions: skipped
+    analyst_sweep_seconds: float = Field(default=60, ge=5)
+    analyst_sessions_per_sweep: int = Field(default=3, ge=1)
+    weakness_half_life_days: float = Field(default=14, gt=0)
+
     @model_validator(mode="after")
     def _daily_below_monthly(self) -> "Settings":
         if self.budget_daily_eur > self.budget_monthly_eur:
             raise ValueError("BUDGET_DAILY_EUR must be <= BUDGET_MONTHLY_EUR")
+        if self.analyst_hard_deadline_s < self.analyst_timeout_s:
+            raise ValueError("ANALYST_HARD_DEADLINE_S must be >= ANALYST_TIMEOUT_S")
         return self
 
     def api_key_for(self, provider: str) -> str | None:

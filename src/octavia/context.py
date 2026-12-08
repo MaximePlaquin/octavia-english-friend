@@ -20,4 +20,8 @@ class AppContext:
     db: aiosqlite.Connection
     gateway: LLMGateway
     clock: Clock
+    # Second connection for background work (the analyst). One SQLite connection = one
+    # transaction: sharing it with the handlers could commit or roll back their writes
+    # mid-way. Multi-statement writes go through memory.db.transaction() on this one.
+    bg_db: aiosqlite.Connection | None = None
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))

@@ -103,10 +103,13 @@ class OpenAICompatProvider:
             transport=transport,
         )
 
-    async def _once(self, body: dict[str, Any], spec: ModelSpec) -> ChatResponse:
+    async def _once(
+        self, body: dict[str, Any], spec: ModelSpec, timeout_s: float | None = None
+    ) -> ChatResponse:
         start = time.perf_counter()
+        timeout = httpx.Timeout(timeout_s, connect=5) if timeout_s else httpx.USE_CLIENT_DEFAULT
         try:
-            resp = await self._client.post("chat/completions", json=body)
+            resp = await self._client.post("chat/completions", json=body, timeout=timeout)
         except httpx.TimeoutException as exc:
             raise LLMTimeout(str(exc)) from exc
         except httpx.TransportError as exc:
@@ -120,7 +123,9 @@ class OpenAICompatProvider:
 
     async def complete(self, req: ChatRequest, spec: ModelSpec) -> ChatResponse:
         body = build_body(req, spec)
-        return await with_retries(lambda: self._once(body, spec), attempts=self._max_retries + 1)
+        return await with_retries(
+            lambda: self._once(body, spec, req.timeout_s), attempts=self._max_retries + 1
+        )
 
     async def aclose(self) -> None:
         await self._client.aclose()

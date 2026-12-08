@@ -11,7 +11,7 @@ from octavia.core.orchestrator import cut_at_last_sentence, handle_user_text
 from octavia.core.sessions import get_or_open_session
 from octavia.evals.bakeoff import aggregate, anonymize, load_scenarios
 from octavia.llm.errors import BudgetExceeded, LLMTimeout
-from octavia.llm.types import ChatMessage, ChatRequest
+from octavia.llm.types import ChatMessage, ChatRequest, ModelSpec
 from octavia.memory import repo_llm_calls
 
 REQ = ChatRequest("persona", (ChatMessage("user", "hi"),), 100)
@@ -34,6 +34,20 @@ async def test_gateway_switches_to_degraded_model(gateway, db, settings) -> None
     await _spend(db, int(0.85 * settings.budget_daily_eur * 1_000_000))
     result = await gateway.complete(REQ, purpose="tutor", role="tutor")
     assert result.role == "degraded" and result.spec.alias == "cheap"
+
+
+async def test_gateway_defers_analyst_in_degraded_zone(gateway, db, fake, settings) -> None:
+    await _spend(db, int(0.85 * settings.budget_daily_eur * 1_000_000))
+    with pytest.raises(BudgetExceeded):
+        await gateway.complete(REQ, purpose="analyst", role="analyst")
+    assert fake.requests == []  # the remaining budget is kept for the conversation
+
+
+async def test_fake_provider_scripted_replies(fake) -> None:
+    fake.replies = ["first", "second"]
+    spec = ModelSpec("x", "fake", "x-1", 1, 1)
+    texts = [(await fake.complete(REQ, spec)).text for _ in range(3)]
+    assert texts == ["first", "second", "second"]  # the last scripted reply repeats
 
 
 async def test_gateway_refuses_over_cap_without_calling(gateway, db, fake, settings) -> None:

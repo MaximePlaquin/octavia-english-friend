@@ -75,6 +75,18 @@ async def test_openai_compat_parses_and_normalises_usage() -> None:
     assert (resp.usage.input_tokens, resp.usage.cache_read_tokens) == (20, 100)
 
 
+async def test_openai_compat_passes_per_request_timeout() -> None:
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["timeout"] = request.extensions["timeout"]
+        return httpx.Response(200, json=OK_BODY)
+
+    req = ChatRequest("P", (ChatMessage("user", "hi"),), 100, timeout_s=90)
+    await _provider(handler).complete(req, OAI)
+    assert seen["timeout"]["read"] == 90
+
+
 async def test_openai_compat_retries_429_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 

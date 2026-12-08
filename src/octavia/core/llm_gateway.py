@@ -30,6 +30,9 @@ from octavia.memory.repo_llm_calls import LLMCallRecord
 log = structlog.get_logger()
 
 _STATUS = {"end": "ok", "max_tokens": "truncated", "refusal": "refused", "other": "ok"}
+# Roles that wait instead of spending once a cap's degraded zone (80 %) is reached: the rest of
+# the budget is kept for the conversation. Their caller retries later.
+DEFER_ON_DEGRADE = frozenset({"analyst"})
 
 
 @dataclass(frozen=True)
@@ -101,6 +104,7 @@ class LLMGateway:
         model_alias: str | None = None,
         session_id: int | None = None,
         prompt_version: str | None = None,
+        deadline_s: float | None = None,
     ) -> GatewayResult:
         if (role is None) == (model_alias is None):
             raise ValueError("pass exactly one of role / model_alias")
@@ -115,6 +119,9 @@ class LLMGateway:
             decision = budget.decide(
                 spent_day, spent_month, self.worst_case_eur(req, spec), self.caps
             )
+        if decision == "degrade" and role in DEFER_ON_DEGRADE:
+            log.warning("budget.deferred", role=role, spent_day=spent_day)
+            raise BudgetExceeded(f"{role} deferred: degraded budget zone")
         if decision == "refuse":
             log.warning("budget.refused", spent_day=spent_day, spent_month=spent_month)
             raise BudgetExceeded(f"cap reached (today {spent_day} µ€, month {spent_month} µ€)")
@@ -133,7 +140,7 @@ class LLMGateway:
             prompt_version=prompt_version,
         )
         try:
-            async with asyncio.timeout(self.settings.llm_hard_deadline_s):
+            async with asyncio.timeout(deadline_s or self.settings.llm_hard_deadline_s):
                 resp = await provider.complete(req, spec)
         except (TimeoutError, LLMError) as exc:
             err = LLMTimeout(str(exc)) if isinstance(exc, TimeoutError) else exc

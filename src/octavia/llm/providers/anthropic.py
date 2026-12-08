@@ -108,7 +108,12 @@ class AnthropicProvider:
     async def complete(self, req: ChatRequest, spec: ModelSpec) -> ChatResponse:
         start = time.perf_counter()
         try:
-            msg = await self._client.messages.create(**build_params(req, spec))
+            client = (
+                self._client.with_options(timeout=anthropic.Timeout(req.timeout_s, connect=5.0))
+                if req.timeout_s
+                else self._client
+            )
+            msg = await client.messages.create(**build_params(req, spec))
         except anthropic.AnthropicError as exc:
             raise map_error(exc) from exc
         resp = parse_message(msg, int((time.perf_counter() - start) * 1000))

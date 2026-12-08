@@ -31,6 +31,8 @@ class ChatRequest:
     max_tokens: int
     # Per-request bits, placed AFTER the cache breakpoint.
     system_volatile: str | None = None
+    # Per-attempt provider timeout override (e.g. the analyst writes long JSON). None = default.
+    timeout_s: float | None = None
 
     def __post_init__(self) -> None:
         if not self.messages or self.messages[-1].role != "user":

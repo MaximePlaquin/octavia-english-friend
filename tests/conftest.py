@@ -31,7 +31,7 @@ FAKE_REGISTRY = {
             "output_usd_per_mtok": 0.5,
         },
     },
-    "roles": {"tutor": "good", "degraded": "cheap"},
+    "roles": {"tutor": "good", "degraded": "cheap", "analyst": "good"},
     "bakeoff": {"candidates": ["good", "cheap"]},
 }
 
@@ -49,6 +49,14 @@ def make_settings(**overrides: object) -> Settings:
     values: dict[str, object] = {"telegram_bot_token": "123:abc", "allowed_user_id": 42}
     values.update(overrides)
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
+
+
+@pytest.fixture
+async def bg_db(tmp_path: Path, db) -> AsyncIterator[aiosqlite.Connection]:
+    """A second connection on the same temp DB, like the app's background connection."""
+    conn = await dbmod.connect(tmp_path / "test.db")
+    yield conn
+    await conn.close()
 
 
 @pytest.fixture
@@ -77,5 +85,5 @@ def gateway(db, registry, fake, settings, clock) -> LLMGateway:
 
 
 @pytest.fixture
-def ctx(settings, db, gateway, clock) -> AppContext:
-    return AppContext(settings=settings, db=db, gateway=gateway, clock=clock)
+def ctx(settings, db, bg_db, gateway, clock) -> AppContext:
+    return AppContext(settings=settings, db=db, gateway=gateway, clock=clock, bg_db=bg_db)

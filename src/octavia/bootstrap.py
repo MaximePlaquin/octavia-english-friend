@@ -25,10 +25,13 @@ async def build_context(settings: Settings) -> AppContext:
     version = await migrate(db)
     clock = RealClock()
     gateway = LLMGateway(db, registry, providers, settings, clock)
+    bg_db = await dbmod.connect(settings.database_path)
     log.info("context.ready", schema_version=version, providers=sorted(providers))
-    return AppContext(settings=settings, db=db, gateway=gateway, clock=clock)
+    return AppContext(settings=settings, db=db, gateway=gateway, clock=clock, bg_db=bg_db)
 
 
 async def close_context(ctx: AppContext) -> None:
     await ctx.gateway.aclose()
+    if ctx.bg_db is not None:
+        await ctx.bg_db.close()
     await ctx.db.close()
