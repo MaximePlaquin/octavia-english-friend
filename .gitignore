@@ -1,0 +1,30 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data (DB, model caches, audio)
+data/
+*.db
+*.db-*
+*.sqlite*
+models/
+*.ogg
+*.oga
+*.wav
+*.mp3
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
