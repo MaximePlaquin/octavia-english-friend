@@ -7,7 +7,8 @@ conversation and tech job interviews. The goal is fluency, not exams, so no acad
 The project is also a **learning project**: the user wants to understand agent orchestration,
 memory and the audio pipeline, so no heavy agent frameworks (no LangChain etc.).
 
-Docs index: [docs/README.md](docs/README.md).
+Docs index: [docs/README.md](docs/README.md). Starting without context? Read [docs/maintenance.md](docs/maintenance.md) and [docs/journal.md](docs/journal.md) first.
+User guide (non-technical, FR): [docs/guide-utilisateur.md](docs/guide-utilisateur.md). Diagram: [docs/architecture.excalidraw](docs/architecture.excalidraw).
 
 ## Persona (summary; full spec in [docs/persona.md](docs/persona.md))
 - **Who she is:** Octavia, ~35, American; spent years in Paris tech, now a software engineer in New York.
@@ -111,6 +112,7 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **Docs:**
   - Update docs and the ADR log in the same change as the code.
   - Write one learning note per milestone in `docs/learning/`.
+  - Add an entry at the top of `docs/journal.md` for each milestone or notable change; keep `docs/guide-utilisateur.md` (user-facing features/commands) and `docs/architecture.excalidraw` (if a layer changes) in sync.
 - **Git and dependencies:**
   - Small, focused commits.
   - Ask before adding a dependency.

@@ -13,4 +13,7 @@ cp .env.example .env      # puis remplis TELEGRAM_BOT_TOKEN et ALLOWED_USER_ID
 uv run octavia
 ```
 
-Le guide complet est dans [docs/setup.md](docs/setup.md), et toute la documentation part de [docs/README.md](docs/README.md).
+- **Utiliser le bot :** [docs/guide-utilisateur.md](docs/guide-utilisateur.md)
+- **Reprendre le code :** [docs/maintenance.md](docs/maintenance.md), [docs/journal.md](docs/journal.md) et le schéma [docs/architecture.excalidraw](docs/architecture.excalidraw)
+- **Installation détaillée et dépannage :** [docs/setup.md](docs/setup.md)
+- **Toute la documentation :** [docs/README.md](docs/README.md)

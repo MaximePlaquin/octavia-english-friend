@@ -1,7 +1,13 @@
 # Documentation d'Octavia
 
+**Par où commencer ?** Pour *utiliser* le bot : [guide-utilisateur.md](guide-utilisateur.md). Pour *reprendre le code* : [maintenance.md](maintenance.md), puis [journal.md](journal.md) et le schéma [architecture.excalidraw](architecture.excalidraw) (à ouvrir sur [excalidraw.com](https://excalidraw.com), menu → Ouvrir).
+
 | Document | Contenu |
 |---|---|
+| [guide-utilisateur.md](guide-utilisateur.md) | 📱 Installer et utiliser Octavia, sans connaissance technique |
+| [maintenance.md](maintenance.md) | 🔧 Reprendre le projet : où est quoi, règles, recettes, diagnostic |
+| [journal.md](journal.md) | 📓 Ce qui a été fait, quand et pourquoi (à tenir à jour) |
+| [architecture.excalidraw](architecture.excalidraw) | 🖼️ Schéma simplifié : les couches et le parcours d'une note vocale |
 | [roadmap.md](roadmap.md) | Les jalons V0 à V4, leur périmètre et leur état |
 | [architecture.md](architecture.md) | Les couches, le parcours d'un message, la carte des garde-fous |
 | [decisions.md](decisions.md) | Le journal des décisions d'architecture (ADR) |
