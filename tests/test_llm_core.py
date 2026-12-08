@@ -124,6 +124,19 @@ def test_trim_history_keeps_current_message_even_if_too_big() -> None:
 
 
 # --- prompt & request ------------------------------------------------------
+def test_frozen_v1_prompt_is_the_adr013_prompt() -> None:
+    # The A/B baseline must be byte-identical to the prompt that won the bake-off (ADR-013).
+    assert load_prompt("tutor_system_v1").version == "b4a4fec02ed3"
+
+
+def test_tutor_prompt_contract() -> None:
+    text = load_prompt("tutor_system").text
+    # Haiku only caches a prefix above a minimum size; ~665 words (≈1,290 tokens) is known to work.
+    assert len(text.split()) >= 600
+    # The bake-off checks parse this exact marker.
+    assert '💡 A native would say: "' in text
+
+
 def test_prompt_has_stable_version_and_no_dates() -> None:
     p = load_prompt("tutor_system")
     assert len(p.version) == 12 and p.version == load_prompt("tutor_system").version
