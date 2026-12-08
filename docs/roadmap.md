@@ -8,7 +8,7 @@
   - l'idempotence des messages et un plafond de taille d'entrée ;
   - les réponses `/start`, `/ping` et l'écho ;
   - des tests et du lint.
-- **Terminé quand :** les 7 étapes de test manuel de [setup.md](setup.md) passent. ⏳ C'est ton test avec un vrai bot qui reste à faire.
+- **Terminé quand :** les 7 étapes de test manuel de [setup.md](setup.md) passent. ✅ Validé avec un vrai bot le 2026-12-08.
 
 ## V1a : Octavia parle
 - **Contenu :**

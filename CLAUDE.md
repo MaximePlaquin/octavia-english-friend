@@ -88,5 +88,5 @@ sqlite3 data/octavia.db                       # inspect the DB
   - Ask before adding a dependency.
 
 ## Current status
-- **V0** (foundations: echo bot, guards, SQLite, migrations): code done; awaiting the user's manual test with a real bot.
+- **V0** (foundations: echo bot, guards, SQLite, migrations): ✅ done, manually validated with a real bot (2026-12-08).
 - **Next:** V1a (LLM client, persona prompt, sessions, cost tracking, dev CLI). See [docs/roadmap.md](docs/roadmap.md).
