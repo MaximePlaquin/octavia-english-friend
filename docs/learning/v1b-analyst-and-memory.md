@@ -3,8 +3,8 @@
 ## 1. Une tâche de fond avec asyncio (sans dépendance)
 Le bot tourne dans **une seule boucle d'événements**. Pour faire un travail périodique, il suffit d'y lancer une tâche qui boucle :
 ```python
-self._task = asyncio.create_task(self._run())   # garder la référence !
-await asyncio.wait_for(self._wake.wait(), 60)   # dort 60 s… ou moins si on la réveille
+self._task = asyncio.create_task(self._run())  # garder la référence !
+await asyncio.wait_for(self._wake.wait(), 60)  # dort 60 s… ou moins si on la réveille
 ```
 - **Garder une référence à la tâche :** asyncio ne garde qu'une référence faible. Sans `self._task`, une tâche peut disparaître en plein travail.
 - **Un `Event` pour réveiller la tâche :** `kick()` appelle `self._wake.set()`, et la tâche se réveille sans attendre la fin des 60 s. C'est ce qui permet d'analyser tout de suite après `/new`.
