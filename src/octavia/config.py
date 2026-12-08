@@ -76,6 +76,32 @@ class Settings(BaseSettings):
     analyst_sessions_per_sweep: int = Field(default=3, ge=1)
     weakness_half_life_days: float = Field(default=14, gt=0)
 
+    # --- Voice (V2): local STT + TTS, 0 € per use ---
+    voice_enabled: bool = True  # kill switch: voice notes get a "text me instead" reply
+    models_dir: Path = Path("models")
+    stt_model: str = "small"  # faster-whisper size; files in models/faster-whisper-<size>/
+    stt_compute_type: str = "int8"  # int8 on CPU: ~2x faster, no audible quality loss
+    stt_beam_size: int = Field(default=5, ge=1, le=10)
+    stt_cpu_threads: int = Field(default=0, ge=0)  # 0 = let CTranslate2 decide
+    stt_french_min_prob: float = Field(default=0.6, gt=0, le=1)  # below: transcribe as English
+    tts_voice: str = "af_heart"
+    tts_speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    tts_max_chars: int = Field(default=1200, gt=0)  # longer replies: spoken up to a sentence end
+    max_voice_seconds: int = Field(default=120, gt=0)
+    max_voice_bytes: int = Field(default=5_000_000, gt=0)
+
+    @property
+    def whisper_dir(self) -> Path:
+        return self.models_dir / f"faster-whisper-{self.stt_model}"
+
+    @property
+    def kokoro_model_path(self) -> Path:
+        return self.models_dir / "kokoro" / "kokoro-v1.0.onnx"
+
+    @property
+    def kokoro_voices_path(self) -> Path:
+        return self.models_dir / "kokoro" / "voices-v1.0.bin"
+
     @model_validator(mode="after")
     def _daily_below_monthly(self) -> "Settings":
         if self.budget_daily_eur > self.budget_monthly_eur:
