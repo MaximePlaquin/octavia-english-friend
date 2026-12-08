@@ -22,7 +22,7 @@ Format : contexte, décision, alternatives écartées, conséquences.
 - **Décision :** `core/` reçoit du texte et renvoie du texte, sans rien connaître de Telegram.
 - **Conséquences :** le même pipeline sert au vocal, au planificateur, au mode entretien et à la CLI de dev.
 
-## ADR-004 : Planification avec la JobQueue de python-telegram-bot (2026-12-08)
+## ADR-004 : Planification avec la JobQueue de python-telegram-bot (2026-12-08) — remplacée par l'ADR-015
 - **Décision :** utiliser l'extra `job-queue` de python-telegram-bot (APScheduler sous le capot), introduit en V1b.
 - **Conséquences :** les jobs tournent dans la même boucle d'événements que le bot, sans process séparé.
 
@@ -119,3 +119,34 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - les mesures automatiques sont des heuristiques, et 2 tirages restent un petit échantillon ;
   - certaines limites viennent du modèle, pas du prompt : un « pourquoi » parfois approximatif, une coquille en français, le retour à l'anglais pas toujours respecté. L'analyste (V1b, Sonnet) rattrapera les erreurs non relevées en conversation.
 - **Rapports :** `docs/evals/*-tutor-prompt_ab.md`.
+
+## ADR-015 : Un worker asyncio maison plutôt que la JobQueue (2026-12-08)
+- **Contexte :** l'ADR-004 prévoyait la JobQueue de python-telegram-bot (l'extra `job-queue`, donc APScheduler) pour lancer l'analyste en V1b.
+- **Décision :** un `AnalysisWorker` d'une soixantaine de lignes (`core/analysis_worker.py`) : une tâche asyncio démarrée dans `post_init` et arrêtée dans `post_shutdown`. Toutes les 60 s, ou tout de suite après `/new`, il ferme les sessions inactives, récupère les analyses interrompues et analyse les sessions closes.
+- **Pourquoi :**
+  - aucune dépendance en plus ;
+  - utilisable depuis `core/` (qui ne connaît pas Telegram) et depuis la CLI ;
+  - testable sans attendre, grâce à `sweep_once()` et à l'horloge injectable ;
+  - l'état vit dans SQLite (`analyst_runs`), donc rien n'est perdu au redémarrage, alors que les jobs d'APScheduler vivent en mémoire.
+- **Conséquences :** en V3, les envois proactifs utiliseront la même boucle (« dû et pas encore envoyé ? » chaque minute, avec `proactive_sends.dedupe_key`). La JobQueue ne sera reconsidérée que si les horaires deviennent complexes.
+
+## ADR-016 : Le contrat de sortie de l'analyste et sa politique d'échec (2026-12-08)
+- **Décision :**
+  - **Un appel par session**, sur le rôle `analyst` (Sonnet 5.5), en fin de session. Le prompt demande **uniquement du JSON** ; on le parse et on le valide localement avec pydantic, **élément par élément**. Un élément invalide est écarté et compté, il ne coûte jamais un nouvel appel.
+  - **Ancrage anti-hallucination :** chaque citation (`original`, `excerpt`) doit vraiment figurer, après normalisation, dans un message du bon interlocuteur (l'apprenant pour les erreurs, Octavia pour les expressions introduites). Sinon, l'élément est écarté.
+  - **Une seule réparation :** si la sortie est inutilisable (pas du JSON, mauvaise forme, coupée), un second appel montre au modèle sa sortie et le problème. Encore raté → `analysis_failed`, sortie brute conservée pour comprendre.
+  - **Bornes :** au plus 2 appels par tentative et 3 tentatives par session. La ligne `analyst_runs` est écrite **avant** l'appel : même un plantage compte comme une tentative, donc une session « empoisonnée » ne peut pas boucler.
+  - **Budget :** l'analyste passe par la passerelle. Dans la zone dégradée (80 % d'un plafond), il **attend** au lieu de dépenser (`deferred`, sans compter de tentative) : la fin du budget est gardée pour la conversation.
+  - **Sessions trop courtes** (moins de 3 messages ou de 15 mots de l'apprenant) : aucune analyse, aucun appel.
+  - **Délai :** 90 s par tentative et 180 s au total, car le JSON est long (≈ 6 s en pratique).
+- **Alternatives :** les *structured outputs* d'Anthropic (forme garantie par le fournisseur). Écartés pour l'instant : propres à un fournisseur, ils n'imposent pas les longueurs, et nos vérifications métier (citations, identifiants connus, dates) restent de toute façon nécessaires.
+
+## ADR-017 : Le modèle de la mémoire (2026-12-08)
+- **Décision :**
+  - **Des tables d'événements :** `error_occurrences`, `expressions` + `expression_uses`, `personal_facts`, `session_metrics` (migration 0003).
+  - **Le score de faiblesse n'est pas stocké :** il est **calculé à la lecture** avec une décroissance exponentielle, `Σ 0,5^(âge en jours / 14)`. Les données sont minuscules, il n'y a pas de cache à tenir à jour, et la demi-vie se règle sans migration.
+  - **Le statut d'une expression est dérivé :** `introduced` → `practicing` (réutilisée par l'apprenant) → `acquired` (réutilisée dans 3 sessions différentes).
+  - **Ré-analyser est idempotent :** tout ce qu'une session a produit est supprimé puis réinséré dans **une seule transaction**.
+  - **Une seconde connexion SQLite** (`bg_db`) pour le travail de fond. Une connexion = une transaction : partager celle des handlers aurait pu valider ou annuler leurs écritures au milieu d'une analyse. On ne garde jamais une transaction ouverte pendant un appel LLM.
+  - **Les métriques sont calculées en Python, pas par le LLM :** erreurs pour 100 mots, diversité lexicale (MATTR), part de français (heuristique par mots-outils).
+- **Limite :** quand une session met à jour un fait plus ancien, l'ancienne version n'est pas historisée.

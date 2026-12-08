@@ -13,6 +13,7 @@
 |---|---|---|
 | 1 | `0001_init.sql` | `processed_updates`, `messages` |
 | 2 | `0002_sessions_llm_calls.sql` | `sessions`, `llm_calls`, colonne `messages.session_id` |
+| 3 | `0003_memory.sql` | `analyst_runs`, `error_occurrences`, `expressions`, `expression_uses`, `personal_facts`, `session_metrics` |
 
 ## Tables existantes (V0)
 
@@ -40,7 +41,7 @@
 |---|---|
 | `channel` | `telegram` ou `cli` : les conversations ne se mélangent pas, mais le budget est commun |
 | `mode` | `chat` (et `interview` en V4) |
-| `status` | `open` → `closed` (puis `analyzed` en V1b) |
+| `status` | `open` → `closed` → `analyzed` ou `analysis_failed` (V1b) |
 | `started_at`, `last_activity_at`, `ended_at` | dates en UTC |
 
 **`llm_calls` :** le registre de chaque appel LLM, réussi ou non. C'est la source de vérité du budget.
@@ -56,16 +57,25 @@
 | `prompt_version` | empreinte du fichier de prompt utilisé |
 | `latency_ms`, `request_id` | temps de réponse et identifiant de la requête chez le fournisseur |
 
+## Tables ajoutées en V1b (la mémoire)
+
+| Table | Rôle |
+|---|---|
+| `analyst_runs` | Une ligne par tentative d'analyse, écrite **avant** l'appel (c'est aussi le verrou : un index unique partiel interdit deux analyses `running` de la même session). `status` : `running` → `ok`, `skipped` (`too_short`, `too_old`, `forgotten`), `deferred` (`budget`) ou `failed` (`invalid_output`, `refused`, `llm_error`, `abandoned`, `internal`). Coût, nombre d'appels, éléments gardés/écartés, sortie brute (20 000 caractères max) |
+| `error_occurrences` | Chaque erreur : catégorie (taxonomie fermée, contrainte `CHECK`), extrait original, correction, explication en français, date du message (horloge de la décroissance) |
+| `expressions` | Expressions introduites par Octavia, dédoublonnées par `norm` ; `status` dérivé des usages : `introduced` → `practicing` → `acquired` (réutilisée dans 3 sessions) |
+| `expression_uses` | Chaque usage : `introduced` (par Octavia) ou `reused` (par toi) |
+| `personal_facts` | Les faits de ta vie : `active` ou `retired`, avec une date de relance `follow_up_on` (V3) |
+| `session_metrics` | Calculées en Python : mots, erreurs pour 100 mots, MATTR, part de français, expressions introduites et réutilisées |
+
+**Le score de faiblesse n'est pas une table :** il est calculé à la lecture depuis `error_occurrences`, avec `Σ 0,5^(âge en jours / WEAKNESS_HALF_LIFE_DAYS)` (ADR-017).
+
+**Ré-analyser une session** supprime puis réinsère tout ce qu'elle a produit, dans une seule transaction : pas de doublon.
+
 ## Tables prévues
 
 | Table | Rôle | Jalon |
 |---|---|---|
-| `analyst_runs` | Les exécutions de l'analyste (sortie brute conservée en cas d'échec) | V1b |
-| `error_occurrences` | Chaque erreur : catégorie, texte original, correction, explication en français | V1b |
-| `weakness_scores` | Score de faiblesse par catégorie, avec une décroissance calculée à la lecture : `score × 0,5^(jours / demi-vie)` | V1b |
-| `expressions` + `expression_uses` | Expressions introduites par Octavia ; statut introduced → practicing → acquired | V1b |
-| `personal_facts` | Les faits de ta vie à retenir et à relancer | V1b |
-| `session_metrics` | Erreurs pour 100 mots, diversité lexicale (MATTR), part de français, expressions réutilisées | V1b |
 | `proactive_sends` | Envois proactifs, avec une clé `dedupe_key UNIQUE` (pas de doublon) | V3 |
 | `interview_feedback` | Débriefs du mode entretien | V4 |
 

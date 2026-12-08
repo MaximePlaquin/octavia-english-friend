@@ -102,6 +102,18 @@ sqlite3 data/octavia.db "select * from sessions"
 ```
 6. **Erreur :** mets une clé API invalide. Octavia doit répondre par un message d'excuse, une ligne `status='error'` doit apparaître dans `llm_calls`, et le bot doit continuer de tourner.
 
+## 8. Tests manuels de la V1b (l'analyste et la mémoire)
+
+1. **Dans le terminal :** `uv run octavia-chat`, écris 4 ou 5 messages avec quelques fautes typiques (*I am agree*, *since 3 years*, *actually* au sens de « actuellement »…), puis :
+   - `/new` : la session est analysée tout de suite, une ligne résume le nombre d'erreurs, d'expressions et de faits, et le coût (environ 0,02 €) ;
+   - `/memory` : tes points faibles avec un exemple, les expressions d'Octavia, les faits retenus, les métriques, et le résumé que la V1c mettra dans le prompt.
+2. **Ré-analyse :** `/analyze <id>` donne le même résultat, sans doublon dans `/memory`.
+3. **Session trop courte :** un seul message puis `/new` → `skipped (too_short)`, 0 €.
+4. **Oublier :** `/forget <id>` efface ce que la session a appris (utile pour les sessions de test).
+5. **Telegram :** relance avec `SESSION_IDLE_MINUTES=1`, écris 3 messages, attends environ 2 minutes : le log `analyst.done` apparaît.
+6. **Budget :** avec `BUDGET_DAILY_EUR=0.01`, le log `budget.deferred` apparaît et la session reste `closed` ; elle sera analysée plus tard, quand le budget le permettra.
+7. **Base :** `sqlite3 data/octavia.db "select session_id, status, reason, call_count, cost_eur_micros from analyst_runs"`.
+
 ## Tests automatiques
 ```bash
 uv run pytest

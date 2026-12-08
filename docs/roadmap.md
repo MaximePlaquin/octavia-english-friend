@@ -10,7 +10,7 @@
   - des tests et du lint.
 - **Terminé quand :** les 7 étapes de test manuel de [setup.md](setup.md) passent. ✅ Validé avec un vrai bot le 2026-12-08.
 
-## 🚧 V1a : Octavia parle
+## ✅ V1a : Octavia parle
 - **Contenu :**
   - une couche LLM multi-fournisseurs (SDK Anthropic et adaptateur compatible OpenAI écrit à la main), avec timeouts, retries et comptage des tokens et du coût ;
   - un test à l'aveugle pour choisir le modèle d'Octavia ;
@@ -23,12 +23,16 @@
   - ✅ clés API créées ; test à l'aveugle fait : **Haiku 5.5** pour Octavia, **Sonnet 5.5** pour l'analyste ([ADR-013](decisions.md)).
   - ⏳ reste à faire : les tests manuels ([setup.md](setup.md) §7) et une limite de dépense dans la console de chaque fournisseur.
 
-## V1b : l'analyste et la mémoire
-À la fin de chaque session (après 20 minutes d'inactivité), un seul appel LLM (Sonnet 5.5) produit un JSON validé avec :
+## ✅ V1b : l'analyste et la mémoire (code terminé le 2026-12-08)
+À la fin de chaque session (après 20 minutes d'inactivité, ou tout de suite avec `/new`), un seul appel LLM (Sonnet 5.5) produit un JSON validé avec :
 - les erreurs, classées dans une taxonomie fermée ;
 - les expressions introduites par Octavia ;
 - les faits personnels à retenir ;
 - les métriques de la session.
+
+- **État :** worker de fond, validation stricte du JSON, mémoire idempotente, métriques locales, commandes `/analyze`, `/memory`, `/forget` dans la CLI ; 120 tests. Essai réel : 7 erreurs, 4 expressions et 3 faits relevés sur une session de 4 messages, pour 0,017 €. Décisions : ADR-015 à ADR-017.
+- **À faire de ton côté :** les tests manuels de [setup.md](setup.md) §8.
+- **Plus tard (optionnel) :** une petite évaluation automatique de l'analyste (scénarios avec erreurs connues, rappel et précision), utile le jour où l'on retouchera son prompt.
 
 ## V1c : la boucle fermée
 - Un résumé de ta mémoire (environ 200 tokens) est injecté dans le prompt d'Octavia.

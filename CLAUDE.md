@@ -35,14 +35,16 @@ src/octavia/
   context.py      AppContext (shared deps, stored in application.bot_data["ctx"])
   bootstrap.py    builds AppContext (shared by bot, devcli, bakeoff)
   bot/            Telegram adapter only: app.py, guards.py, handlers.py, send.py
-  core/           orchestrator, llm_gateway (ONLY path to an LLM), budget, sessions, history, tokens, clock
+  core/           orchestrator, llm_gateway (ONLY path to an LLM), budget, sessions, history, tokens, clock,
+                  analysis (analyze_session state machine), analysis_worker (asyncio background task), memory_view
   llm/            types, errors, registry (models.toml), pricing, retry, providers/{anthropic,openai_compat,fake}
-  agents/         tutor.py (builds the tutor ChatRequest)
-  prompts/        tutor_system.md (+ frozen tutor_system_vN.md for evals only; loader with content-hash version)
+  agents/         tutor.py (tutor ChatRequest), analyst.py (analyst request + JSON validation)
+  prompts/        tutor_system.md, analyst_system.md (+ frozen tutor_system_vN.md for evals only; loader with content-hash version)
   evals/          bakeoff.py (blind model comparison); scenarios in /evals/tutor_scenarios.toml
   memory/         db.py, migrate.py, migrations/NNNN_*.sql, repo_*.py (raw SQL lives ONLY here)
-  devcli.py       terminal chat
-  (later) metrics/, audio/, scheduler/
+  metrics/        local metrics: MATTR, French share, decayed weakness scores
+  devcli.py       terminal chat (/debug /cost /new /analyze /memory /forget)
+  (later) audio/
 tests/            pytest, temp DB, no network
 docs/             architecture, decisions (ADR), persona, data model, roadmap, setup, cost strategy, learning notes
 ```
@@ -53,7 +55,7 @@ Rule: `core/` must never import `telegram`.
 ```bash
 uv sync                                       # install deps
 uv run octavia                                # run the bot (needs .env)
-uv run octavia-chat                           # chat with Octavia in the terminal (/debug /cost /new)
+uv run octavia-chat                           # terminal chat (/debug /cost /new /analyze /memory /forget)
 uv run octavia-bakeoff ping|run|score|reveal  # blind model comparison
 uv run octavia-bakeoff run --prompts v2,current  # blind prompt A/B on the tutor model
 uv run pytest                                 # tests
@@ -89,6 +91,10 @@ sqlite3 data/octavia.db                       # inspect the DB
 | Timeouts + one bounded retry layer + 60 s hard deadline | done (V1a) |
 | Failed calls recorded with a pessimistic cost | done (V1a) |
 | No tool-calling loops (hard cap of 3 LLM calls per update if ever added) | done (V1a, no tools) |
+| Analyst: ≤2 LLM calls per attempt, ≤3 attempts per session, attempt recorded before the call | done (V1b) |
+| Analyst deferred in the degraded budget zone; tiny sessions skipped | done (V1b) |
+| Analyst excerpts verified against the transcript (anti-hallucination) | done (V1b) |
+| Background writes on `ctx.bg_db` in one transaction; never a transaction across an LLM call | done (V1b) |
 | Proactive sends deduplicated | V3 |
 
 ## Workflow rules (IMPORTANT)
@@ -106,9 +112,9 @@ sqlite3 data/octavia.db                       # inspect the DB
 
 ## Current status
 - **V0** (foundations: echo bot, guards, SQLite, migrations): ✅ done, manually validated with a real bot (2026-12-08).
-- **V1a** (Octavia talks):
-  - Code done, 66 tests green.
+- **V1a** (Octavia talks): ✅
   - Blind bake-off done (2026-12-08, ADR-013): **tutor = Haiku 5.5**, analyst = Sonnet 5.5 (V1b).
   - Tutor prompt v3 (ADR-014), chosen by a blind prompt A/B with automatic checks.
-  - **Pending:** the remaining manual tests in docs/setup.md §7 (degraded mode, sessions, invalid key).
-- **Next:** V1b (end-of-session analyst + memory). See [docs/roadmap.md](docs/roadmap.md).
+- **V1b** (end-of-session analyst + memory): ✅ code done, 120 tests green, real run OK (0.017 €/session). ADR-015/016/017.
+  - **Pending:** the user's manual tests (docs/setup.md §7 leftovers and §8).
+- **Next:** V1c (memory summary injected into the tutor prompt, `/stats`). See [docs/roadmap.md](docs/roadmap.md).

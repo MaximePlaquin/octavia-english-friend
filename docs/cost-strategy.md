@@ -63,7 +63,8 @@ Les prix des fournisseurs autres que Claude viennent de sites tiers : ils sont �
 **Conclusion :** le coût ne départage pas les fournisseurs, c'est la qualité qui tranche → **test à l'aveugle** (ADR-009).
 
 ## 5. Le choix final (ADR-013)
-Le test à l'aveugle a désigné **Haiku 5.5** pour Octavia : il est le mieux noté **et** le moins cher (environ **0,11 €/mois** pour 30 réponses par jour, cache non compté). **Sonnet 5.5** sera l'analyste de fin de session (V1b), là où la précision compte, pour quelques centimes par mois de plus. On est donc à **moins de 1 €/mois** prévu, très loin du plafond de 50 €.
+Le test à l'aveugle a désigné **Haiku 5.5** pour Octavia : il est le mieux noté **et** le moins cher (environ **0,11 €/mois** pour 30 réponses par jour, cache non compté). **Sonnet 5.5** sera l'analyste de fin de session (V1b), là où la précision compte, pour quelques centimes par mois de plus. **Mesure réelle de l'analyste (V1b) :** environ **0,017 € par session** (≈ 2 400 tokens d'entrée, ≈ 1 000 de sortie). À 1 ou 2 sessions par jour, ça fait **0,5 à 1 €/mois**. Total prévu : **environ 1 à 1,5 €/mois**, très loin du plafond de 50 €.
+- **Garde-fous de l'analyste :** au plus 2 appels par tentative et 3 tentatives par session ; il ne tourne pas sur les sessions trop courtes ; il attend dès que le budget entre dans la zone dégradée (80 %).
 
 ## 6. Les plafonds retenus
 - **Plafonds dans le code :** **1 € par jour** et **15 € par mois** (configurables, jamais plus de 50 €). Mode dégradé à 80 %, refus poli à 100 %.

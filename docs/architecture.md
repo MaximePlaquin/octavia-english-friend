@@ -41,7 +41,12 @@
 | `agents/tutor.py` + `prompts/tutor_system.md` | La requête d'Octavia : persona stable en tête (pour le cache), historique, puis ton message |
 | `llm/` | Types, erreurs, registre (`models.toml`), calcul des prix, retries, adaptateurs |
 | `evals/bakeoff.py` | Le test à l'aveugle (`ping`, `run`, `score`, `reveal`) |
-| `devcli.py` | `uv run octavia-chat` |
+| `devcli.py` | `uv run octavia-chat` (+ `/analyze`, `/memory`, `/forget` en V1b) |
+| `agents/analyst.py` + `prompts/analyst_system.md` | La requête de l'analyste (transcription numérotée L1/O1…) et la validation de son JSON (V1b) |
+| `core/analysis.py` | `analyze_session()` : la machine à états d'une analyse (V1b) |
+| `core/analysis_worker.py` | Le worker asyncio de fond : ferme les sessions inactives et les analyse (V1b) |
+| `core/memory_view.py` | Les vues de la mémoire : rapport détaillé et résumé de ~200 tokens pour la V1c |
+| `metrics/` | Métriques locales : MATTR, part de français, score de faiblesse avec décroissance |
 | `memory/` | Connexion, migrations, repositories (seuls endroits où il y a du SQL) |
 
 ## Le parcours d'un message
@@ -62,7 +67,19 @@
    - erreur → message d'excuse.
 8. **Réponse** : seules les vraies réponses du modèle sont enregistrées dans l'historique. On t'envoie le texte, découpé à 4096 caractères au besoin.
 
-**En arrière-plan (V1b) :** les sessions closes passeront par l'**analyste**.
+## En arrière-plan : l'analyste (V1b)
+
+1. Le **worker** (une tâche asyncio, démarrée avec le bot) se réveille toutes les 60 s, ou tout de suite après `/new`.
+2. Il **ferme** les sessions inactives depuis plus de 21 minutes (20 + 1 de marge, pour ne jamais fermer une session qu'un handler est en train de reprendre).
+3. Pour chaque session close, `analyze_session()` :
+   - **réserve** la session (une ligne `analyst_runs` `running`, protégée par un index unique) ;
+   - **saute** les sessions trop courtes (pas d'appel) ;
+   - construit la transcription numérotée (`[L3] LEARNER`, `[O2] OCTAVIA`), avec les faits connus et les expressions suivies ;
+   - **appelle Sonnet** via la passerelle (budget, délai de 180 s) ;
+   - **valide** le JSON élément par élément et vérifie que chaque citation existe vraiment ;
+   - **écrit** toute la mémoire de la session dans **une seule transaction**.
+
+**Deux connexions SQLite :** `ctx.db` pour les handlers et la passerelle, `ctx.bg_db` pour l'analyste. Une connexion SQLite = une transaction : si l'analyste partageait celle des handlers, un `commit` ou un `rollback` de l'un emporterait les écritures de l'autre. Règle : jamais de transaction ouverte pendant un appel LLM.
 
 ## Carte des garde-fous
 
@@ -79,4 +96,9 @@
 | Coût pessimiste enregistré pour les appels échoués | `core/llm_gateway.py` | ✅ V1a |
 | Pas de boucle d'outils | conception (aucun outil) | ✅ V1a |
 | Limite de dépense dans la console de chaque fournisseur | à faire par toi | 📋 |
+| Analyste : au plus 2 appels par tentative, 3 tentatives par session, tentative enregistrée avant l'appel | `core/analysis.py`, `analyst_runs` | ✅ V1b |
+| Analyste en attente dans la zone dégradée (budget gardé pour la conversation) | `core/llm_gateway.py` (`DEFER_ON_DEGRADE`) | ✅ V1b |
+| Sessions trop courtes ignorées (aucun appel) | `core/analysis.py` | ✅ V1b |
+| Citations vérifiées dans la transcription (anti-hallucination) | `agents/analyst.py` | ✅ V1b |
+| Délai par requête (90 s) et délai maximal (180 s) pour l'analyste | `ChatRequest.timeout_s`, passerelle | ✅ V1b |
 | Envois proactifs dédoublonnés | `proactive_sends.dedupe_key` | V3 |
