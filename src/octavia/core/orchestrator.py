@@ -7,6 +7,7 @@ Per message:
 
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 
 import structlog
 
@@ -16,7 +17,7 @@ from octavia.core.memory_view import load_snapshot, render_session_memory
 from octavia.core.sessions import get_or_open_session
 from octavia.llm import pricing
 from octavia.llm.errors import BudgetExceeded, LLMError
-from octavia.memory import repo_messages, repo_sessions
+from octavia.memory import repo_messages, repo_proactive, repo_sessions
 from octavia.memory.repo_messages import InputType
 from octavia.memory.repo_sessions import Channel
 
@@ -69,6 +70,13 @@ async def handle_user_text(
     session_id = await get_or_open_session(db, channel, now, settings.session_idle_minutes)
 
     history = await repo_messages.session_history(db, session_id)
+    if not history and channel == "telegram":
+        # A reply to Octavia's proactive text (V3): make her opener the session's first turn.
+        cutoff = now - timedelta(hours=settings.nudge_reply_window_hours)
+        opener = await repo_proactive.latest_unattached_opener(db, cutoff)
+        if opener is not None:
+            await repo_proactive.attach_opener(db, opener["id"], opener["message_id"], session_id)
+            history = await repo_messages.session_history(db, session_id)
     await repo_messages.add_message(
         db, "user", text, input_type, telegram_message_id, session_id=session_id
     )

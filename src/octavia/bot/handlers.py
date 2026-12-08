@@ -12,6 +12,7 @@ from octavia.context import AppContext
 from octavia.core.drill import DrillOut, handle_drill_voice, start_drill, stop_drill
 from octavia.core.memory_view import load_snapshot, render_stats
 from octavia.core.orchestrator import handle_user_text
+from octavia.core.proactive_worker import nudge_command
 from octavia.core.sessions import close_open_session
 from octavia.core.voice import handle_user_voice
 from octavia.llm.pricing import micros_to_eur
@@ -125,6 +126,12 @@ async def pronounce(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         turn = await start_drill(app_ctx, "telegram", " ".join(context.args or []))
     await send_outputs(message, turn.outputs)
     log.info("drill.command", status=turn.status)
+
+
+async def nudge(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    assert update.effective_message
+    text = await nudge_command(_ctx(context), " ".join(context.args or []))
+    await update.effective_message.reply_text(text)
 
 
 def voice_text(transcript: str, reply: str) -> str:

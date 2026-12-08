@@ -19,13 +19,16 @@ from octavia.core.analysis_worker import sweep_once
 from octavia.core.drill import DrillTurn, handle_drill_voice, start_drill, stop_drill
 from octavia.core.memory_view import load_snapshot, render_report, render_stats, render_summary
 from octavia.core.orchestrator import handle_user_text
+from octavia.core.proactive import Job
+from octavia.core.proactive_worker import compose, decide, nudge_command
 from octavia.llm.pricing import micros_to_eur
 from octavia.logging_setup import setup_logging
 from octavia.memory import repo_llm_calls, repo_pronunciation, repo_sessions
 
 HELP = (
     "Commands: /debug · /cost · /new · /stats · /analyze [id] · /memory · /forget <id> · "
-    "/pronounce [sound|stop|skip] · /attempt <audio file> · /quit"
+    "/pronounce [sound|stop|skip] · /attempt <audio file> · "
+    "/nudge [on|off|HH:MM|due|preview|weekly] · /quit"
 )
 
 
@@ -153,6 +156,19 @@ async def _main() -> None:
                 _print_drill(await start_drill(ctx, "cli", text.removeprefix("/pronounce")))
             elif text.startswith("/attempt"):
                 await _attempt(ctx, text.removeprefix("/attempt").strip())
+            elif text.startswith("/nudge"):
+                arg = text.removeprefix("/nudge").strip()
+                if arg == "due":
+                    d = await decide(ctx)
+                    print(f"(now: {d.reason}{' → ' + d.job.dedupe_key if d.job else ''})")
+                elif arg in ("preview", "weekly"):
+                    today = ctx.clock.now().astimezone(settings.tz).date()
+                    kind = "weekly" if arg == "weekly" else "daily"
+                    n = await compose(ctx, Job(kind, f"preview:{today}", today), [])
+                    print(f"(brief: {n.brief.kind} {n.brief.target or ''} · {n.source})")
+                    print(f"\noctavia › {n.text}\n")
+                else:
+                    print(await nudge_command(ctx, arg))
             elif text.startswith("/analyze"):
                 print(await _analyze(ctx, text.removeprefix("/analyze").strip()))
             elif text == "/stats":

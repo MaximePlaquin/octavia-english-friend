@@ -15,9 +15,11 @@ from telegram.ext import (
 
 from octavia.bootstrap import build_context, close_context
 from octavia.bot import guards, handlers
+from octavia.bot.send import TelegramSender
 from octavia.config import Settings
 from octavia.context import AppContext
 from octavia.core.analysis_worker import AnalysisWorker
+from octavia.core.proactive_worker import ProactiveWorker
 
 log = structlog.get_logger()
 
@@ -41,6 +43,10 @@ def build_application(settings: Settings) -> Application:
             worker = AnalysisWorker(ctx)
             worker.start()
             app.bot_data["worker"] = worker
+        if settings.nudge_enabled:  # Octavia texts first, at most once a day (V3)
+            proactive = ProactiveWorker(ctx, TelegramSender(app.bot, settings.allowed_user_id))
+            proactive.start()
+            app.bot_data["proactive"] = proactive
         if ctx.voice is not None:
             # Load Whisper + Kokoro in the background (~1 s): the first voice note is then fast.
             app.bot_data["voice_warmup"] = asyncio.create_task(_warm_up(ctx))
@@ -50,6 +56,7 @@ def build_application(settings: Settings) -> Application:
                     BotCommand("new", "Start a fresh conversation"),
                     BotCommand("stats", "Your progress"),
                     BotCommand("pronounce", "Pronunciation drill (read aloud)"),
+                    BotCommand("nudge", "Daily check-in: on, off or a time"),
                     BotCommand("ping", "Bot status and budget"),
                 ]
             )
@@ -60,6 +67,9 @@ def build_application(settings: Settings) -> Application:
         worker: AnalysisWorker | None = app.bot_data.get("worker")
         if worker:
             await worker.stop()
+        proactive: ProactiveWorker | None = app.bot_data.get("proactive")
+        if proactive:
+            await proactive.stop()
         ctx: AppContext | None = app.bot_data.get("ctx")
         if ctx:
             await close_context(ctx)
@@ -84,6 +94,7 @@ def build_application(settings: Settings) -> Application:
     application.add_handler(CommandHandler("new", handlers.new_session))
     application.add_handler(CommandHandler("stats", handlers.stats))
     application.add_handler(CommandHandler("pronounce", handlers.pronounce))
+    application.add_handler(CommandHandler("nudge", handlers.nudge))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.text_message))
     application.add_handler(MessageHandler(filters.VOICE, handlers.voice_message))
     application.add_error_handler(handlers.error_handler)

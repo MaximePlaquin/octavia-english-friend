@@ -26,6 +26,9 @@ def tutor_prompt() -> Prompt:
     return load_prompt("tutor_system")
 
 
+OPENER_NOTE = "(You texted me first, a while ago.)"
+
+
 def build_tutor_request(
     history: list[tuple[str, str]],
     user_text: str,
@@ -37,6 +40,10 @@ def build_tutor_request(
 ) -> ChatRequest:
     prompt = prompt or tutor_prompt()
     messages = [ChatMessage(role, content) for role, content in history]  # type: ignore[arg-type]
+    if messages and messages[0].role == "assistant":
+        # Octavia texted first (V3). A conversation must start with a user turn: add a short
+        # stage note so her opener stays in context (and in the cached prefix).
+        messages.insert(0, ChatMessage("user", OPENER_NOTE))
     messages.append(ChatMessage("user", user_text))
     return ChatRequest(
         system_stable=prompt.text,

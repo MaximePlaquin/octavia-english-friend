@@ -105,7 +105,11 @@ class LLMGateway:
         session_id: int | None = None,
         prompt_version: str | None = None,
         deadline_s: float | None = None,
+        defer_on_degrade: bool = False,
     ) -> GatewayResult:
+        """`defer_on_degrade`: in the degraded zone, refuse (BudgetExceeded) instead of switching
+        to the degraded model. For optional work (analyst, proactive texts): the last part of the
+        budget is kept for the conversation."""
         if (role is None) == (model_alias is None):
             raise ValueError("pass exactly one of role / model_alias")
         spec = self.registry.for_role(role) if role else self.registry.model(model_alias or "")
@@ -113,6 +117,9 @@ class LLMGateway:
         # 1. Budget: spent + worst case of THIS call must stay under both caps.
         spent_day, spent_month = await self.spent()
         decision = budget.decide(spent_day, spent_month, self.worst_case_eur(req, spec), self.caps)
+        if decision == "degrade" and defer_on_degrade:
+            log.warning("budget.deferred", purpose=purpose, spent_day=spent_day)
+            raise BudgetExceeded(f"{purpose} deferred: degraded budget zone")
         if decision == "degrade" and role == "tutor" and "degraded" in self.registry.roles:
             spec, role = self.registry.for_role("degraded"), "degraded"
             log.warning("budget.degraded", model=spec.alias, spent_day=spent_day)
