@@ -6,7 +6,7 @@
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import aiosqlite
 
@@ -81,7 +81,21 @@ def render_report(snap: MemorySnapshot) -> str:
     return "\n".join(lines)
 
 
-def render_summary(snap: MemorySnapshot, max_tokens: int = 200) -> str:
+def _fact_line(fact: str, follow_up_on: str | None, today: date | None) -> str:
+    """Due dates are compared HERE, in Python: a small model is unreliable with dates."""
+    if not follow_up_on:
+        return fact
+    if today is None:
+        return f"{fact} (follow up on {follow_up_on})"
+    due = date.fromisoformat(follow_up_on)
+    if due <= today:
+        return f"{fact} (due now: ask how it went)"
+    return f"{fact} (coming up on {due.strftime('%b')} {due.day})"
+
+
+def render_summary(
+    snap: MemorySnapshot, max_tokens: int = 200, *, today: date | None = None
+) -> str:
     """Compact memory for the tutor prompt (V1c). Items are dropped until it fits."""
     weak = [
         f"{w.category}" + (f' ("{w.example[0]}" → "{w.example[1]}")' if w.example else "")
@@ -93,10 +107,7 @@ def render_summary(snap: MemorySnapshot, max_tokens: int = 200) -> str:
         for e in sorted(snap.expressions, key=lambda e: order[e["status"]])
         if e["status"] != "acquired"
     ][:5]
-    facts = [
-        f["fact"] + (f" (follow up on {f['follow_up_on']})" if f["follow_up_on"] else "")
-        for f in snap.facts[:5]
-    ]
+    facts = [_fact_line(f["fact"], f["follow_up_on"], today) for f in snap.facts[:5]]
 
     def build() -> str:
         parts = []
@@ -113,3 +124,55 @@ def render_summary(snap: MemorySnapshot, max_tokens: int = 200) -> str:
         (facts or exprs or weak).pop()
         text = build()
     return text
+
+
+def render_session_memory(snap: MemorySnapshot, today: date) -> str:
+    """The block appended after the persona for a whole session (system_volatile, ADR-018).
+    Deterministic: same snapshot + same date → same bytes (prompt cache)."""
+    summary = render_summary(snap, today=today)
+    return (
+        "# What you remember about them\n"
+        f"Today is {today.strftime('%A')} {today.isoformat()}.\n"
+        + (summary or "(Nothing yet: you're just getting to know each other.)")
+    )
+
+
+def render_stats(
+    snap: MemorySnapshot, spent_day_micros: int, spent_month_micros: int, settings: Settings
+) -> str:
+    """/stats: a short plain-text progress report."""
+    lines = ["📊 Your progress"]
+    if snap.weaknesses:
+        lines.append("Weak spots right now:")
+        for w in snap.weaknesses[:3]:
+            ex = f': "{w.example[0]}" → "{w.example[1]}"' if w.example else ""
+            lines.append(f"• {w.category.replace('_', ' ')}{ex}")
+    else:
+        lines.append("Weak spots: not enough data yet.")
+    counts = {"introduced": 0, "practicing": 0, "acquired": 0}
+    for e in snap.expressions:
+        counts[e["status"]] += 1
+    lines.append(
+        f"Expressions: {counts['acquired']} acquired · {counts['practicing']} practicing · "
+        f"{counts['introduced']} new"
+    )
+    rates = [m["errors_per_100_words"] for m in reversed(snap.metrics)]
+    known = [r for r in rates if r is not None]
+    if known:
+        trend = "steady"
+        if len(known) >= 2 and known[-1] < known[0] * 0.85:
+            trend = "improving 🎉"
+        elif len(known) >= 2 and known[-1] > known[0] * 1.15:
+            trend = "rising"
+        lines.append(
+            "Errors per 100 words (last sessions): "
+            + " → ".join(f"{r:.1f}" for r in known)
+            + f" ({trend})"
+        )
+        shares = [m["french_share"] for m in snap.metrics]
+        lines.append(f"French used: {round(100 * sum(shares) / len(shares))} %")
+    lines.append(
+        f"Budget: {spent_day_micros / 1e6:.3f} € today / {settings.budget_daily_eur} € · "
+        f"{spent_month_micros / 1e6:.2f} € this month / {settings.budget_monthly_eur} €"
+    )
+    return "\n".join(lines)

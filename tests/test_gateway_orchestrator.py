@@ -196,3 +196,27 @@ def test_core_never_imports_telegram() -> None:
                 else []
             )
             assert not any(n.split(".")[0] == "telegram" for n in names), path
+
+
+# --- V1c: memory block -------------------------------------------------------------
+async def test_memory_block_is_frozen_per_session(ctx, fake, db, clock) -> None:
+    await handle_user_text(ctx, "Hello there", "cli")
+    first = fake.requests[-1][0].system_volatile
+    assert first and first.startswith("# What you remember about them")
+    # New memory appears mid-session: the block must NOT change until the next session.
+    await db.execute(
+        "INSERT INTO personal_facts (fact, source_session_id, updated_session_id, created_at, "
+        "updated_at) VALUES ('Loves climbing.', 1, 1, 'x', 'x')"
+    )
+    await db.commit()
+    await handle_user_text(ctx, "Still me", "cli")
+    assert fake.requests[-1][0].system_volatile == first
+    clock.advance(minutes=60)  # idle → new session → recomputed
+    await handle_user_text(ctx, "Back!", "cli")
+    assert "Loves climbing." in fake.requests[-1][0].system_volatile
+
+
+async def test_memory_can_be_disabled(ctx, fake) -> None:
+    ctx.settings = ctx.settings.model_copy(update={"memory_enabled": False})
+    await handle_user_text(ctx, "Hello there", "cli")
+    assert fake.requests[-1][0].system_volatile is None

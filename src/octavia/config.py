@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     usd_to_eur: float = Field(default=1.0, gt=0)
     bakeoff_cap_eur: float = Field(default=0.5, gt=0, le=5)
 
+    # --- Memory in Octavia's prompt (V1c) ---
+    memory_enabled: bool = True  # kill switch: no memory block in the tutor prompt
+
     # --- Analyst & memory (V1b) ---
     analyst_enabled: bool = True  # kill switch: no background worker, no analyst calls
     analyst_max_tokens: int = Field(default=3000, gt=0, le=8000)

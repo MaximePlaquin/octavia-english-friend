@@ -28,6 +28,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from octavia.agents.tutor import split_tip
 from octavia.bootstrap import build_context, close_context
 from octavia.config import Settings
 from octavia.context import AppContext
@@ -41,7 +42,6 @@ SCENARIOS_PATH = Path("evals/tutor_scenarios.toml")
 RUNS_DIR = Path("data/evals")
 REPORTS_DIR = Path("docs/evals")
 PROMPT_BASE = "tutor_system"
-TIP_MARK = "💡"
 CRITERIA = {
     "natural": "Natural, American English",
     "correction": "Subtle, useful correction",
@@ -68,6 +68,7 @@ class Scenario:
     turns: tuple[ChatMessage, ...]
     tip: str = "optional"  # "optional" | "never" (no 💡 expected: no real mistake)
     body_correction_ok: bool = False  # True when the user asked for feedback / an explanation
+    memory: str | None = None  # optional memory block (V1c), sent as system_volatile
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ def load_scenarios(path: Path = SCENARIOS_PATH) -> list[Scenario]:
                 turns=tuple(ChatMessage(t["role"], t["content"]) for t in s["turns"]),
                 tip=tip,
                 body_correction_ok=bool(s.get("body_correction_ok", False)),
+                memory=s.get("memory"),
             )
         )
     return out
@@ -123,14 +125,6 @@ def anonymize(aliases: list[str], seed: int, scenario_id: str) -> dict[str, str]
 
 def count_sentences(text: str) -> int:
     return max(1, len(re.findall(r"[.!?…]+(?:\s|$)", text)))
-
-
-def split_tip(text: str) -> tuple[str, str | None]:
-    """(body, tip line) — the tip is everything from the first 💡 on."""
-    i = text.find(TIP_MARK)
-    if i < 0:
-        return text.strip(), None
-    return text[:i].strip(), text[i:].strip()
 
 
 def reply_checks(text: str) -> dict[str, Any]:
@@ -367,7 +361,9 @@ async def cmd_run(
     loaded = {c.label: load_prompt(c.prompt_name) for c in candidates}
     max_tokens = ctx.settings.tutor_max_tokens
     reqs = {
-        (s.id, c.label): ChatRequest(loaded[c.label].text, s.turns, max_tokens)
+        (s.id, c.label): ChatRequest(
+            loaded[c.label].text, s.turns, max_tokens, system_volatile=s.memory
+        )
         for s in scenarios
         for c in candidates
     }
@@ -425,6 +421,7 @@ async def cmd_run(
             "french_expected": s.french_expected,
             "tip": s.tip,
             "body_correction_ok": s.body_correction_ok,
+            "memory": s.memory,
             "turns": [{"role": t.role, "content": t.content} for t in s.turns],
             "replies": replies,
             "mapping": anonymize(list(replies), seed, s.id),

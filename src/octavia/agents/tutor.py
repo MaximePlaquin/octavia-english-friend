@@ -1,14 +1,25 @@
 """The tutor agent: turns (persona, history, new message) into one ChatRequest.
 
 Prompt layout, from most stable to most volatile (for prompt caching):
-    system_stable   = persona (later V1c: + memory summary, refreshed once per session)
+    system_stable   = persona (identical for every session: cached across sessions)
+    system_volatile = memory block, frozen per session (V1c, ADR-018): cached within a session
     messages        = trimmed history … + the new user message
-No timestamps or ids in the system prompt: one changed byte would invalidate the cache.
+No timestamps or ids in the persona: one changed byte would invalidate the cache.
 """
 
 from octavia.core.history import trim_history
 from octavia.llm.types import ChatMessage, ChatRequest
 from octavia.prompts.loader import Prompt, load_prompt
+
+TIP_MARK = "💡"
+
+
+def split_tip(text: str) -> tuple[str, str | None]:
+    """(body, tip line): the tip is everything from the first 💡 on."""
+    i = text.find(TIP_MARK)
+    if i < 0:
+        return text.strip(), None
+    return text[:i].strip(), text[i:].strip()
 
 
 def tutor_prompt() -> Prompt:
@@ -22,6 +33,7 @@ def build_tutor_request(
     max_tokens: int,
     history_budget_tokens: int,
     prompt: Prompt | None = None,
+    memory: str | None = None,
 ) -> ChatRequest:
     prompt = prompt or tutor_prompt()
     messages = [ChatMessage(role, content) for role, content in history]  # type: ignore[arg-type]
@@ -30,4 +42,5 @@ def build_tutor_request(
         system_stable=prompt.text,
         messages=tuple(trim_history(messages, history_budget_tokens)),
         max_tokens=max_tokens,
+        system_volatile=memory or None,
     )

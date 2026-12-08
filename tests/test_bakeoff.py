@@ -127,7 +127,11 @@ def test_scenarios_flags() -> None:
     scenarios = load_scenarios()
     ids = [s.id for s in scenarios]
     assert len(ids) == len(set(ids)) and len(ids) >= 9
-    assert {s.id for s in scenarios if s.tip == "never"} == {"tiny_slip", "no_mistake"}
+    never = {s.id for s in scenarios if s.tip == "never"}
+    assert never == {"tiny_slip", "no_mistake", "memory_due_followup", "memory_not_forced"}
+    with_memory = [s for s in scenarios if s.memory]
+    assert len(with_memory) == 3
+    assert all("What you remember about them" in (s.memory or "") for s in with_memory)
     assert all(s.tip in ("optional", "never") for s in scenarios)
 
 

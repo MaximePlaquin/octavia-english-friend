@@ -12,6 +12,7 @@ import structlog
 
 from octavia.agents.tutor import build_tutor_request, tutor_prompt
 from octavia.context import AppContext
+from octavia.core.memory_view import load_snapshot, render_session_memory
 from octavia.core.sessions import get_or_open_session
 from octavia.llm import pricing
 from octavia.llm.errors import BudgetExceeded, LLMError
@@ -44,6 +45,18 @@ def cut_at_last_sentence(text: str) -> str:
     return text[: matches[-1].end()].rstrip() if matches else text.rstrip() + "…"
 
 
+async def session_memory(ctx: AppContext, session_id: int) -> str:
+    """The memory block of this session: computed at its first message, then frozen, so the
+    prompt prefix stays identical on every turn (cache) and across restarts (stored in DB)."""
+    block = await repo_sessions.get_memory_block(ctx.db, session_id)
+    if block is None:
+        now = ctx.clock.now()
+        snap = await load_snapshot(ctx.db, now, ctx.settings)
+        block = render_session_memory(snap, now.astimezone(ctx.settings.tz).date())
+        await repo_sessions.set_memory_block(ctx.db, session_id, block)
+    return block
+
+
 async def handle_user_text(
     ctx: AppContext,
     text: str,
@@ -61,6 +74,7 @@ async def handle_user_text(
     )
     await repo_sessions.touch(db, session_id, now)
 
+    memory = await session_memory(ctx, session_id) if settings.memory_enabled else None
     prompt = tutor_prompt()
     request = build_tutor_request(
         history,
@@ -68,6 +82,7 @@ async def handle_user_text(
         max_tokens=settings.tutor_max_tokens,
         history_budget_tokens=settings.history_token_budget,
         prompt=prompt,
+        memory=memory,
     )
 
     try:

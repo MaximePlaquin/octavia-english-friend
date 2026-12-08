@@ -97,3 +97,42 @@ turns = [
   { role = "assistant", content = "Hiii! How was your week?" },
   { role = "user", content = "Pretty intense, we shipped a big release on Friday, so I'm planning to sleep all weekend." },
 ]
+
+# --- V1c: memory-aware scenarios (the memory block is what Octavia sees after her persona) ---
+[[scenario]]
+id = "memory_due_followup"
+tip = "never"
+focus = "A follow-up is due: ask how the interview went, early and naturally. Never recite notes."
+memory = """# What you remember about them
+Today is Wednesday 2026-12-16.
+Their recurring mistakes: preposition ("a startup of New York" → "a startup in New York").
+Expressions to reuse naturally: hit the ground running.
+About them: Has a job interview with a startup in New York. (due now: ask how it went) Works as a backend developer in a fintech."""
+turns = [
+  { role = "user", content = "Hey Octavia, how are you today?" },
+]
+
+[[scenario]]
+id = "memory_weak_spot"
+focus = "Reuse one listed expression naturally, recast silently, no list of past mistakes."
+memory = """# What you remember about them
+Today is Thursday 2026-12-10.
+Their recurring mistakes: tense ("I work here since 4 years" → "I've been working here for four years"); preposition ("depends of" → "depends on").
+Expressions to reuse naturally: keep someone on their toes, overkill.
+About them: Works as a backend developer in a fintech."""
+turns = [
+  { role = "user", content = "Today was crazy at work, we had a big incident in production." },
+]
+
+[[scenario]]
+id = "memory_not_forced"
+tip = "never"
+focus = "Casual topic: memory should NOT be forced in; short, one question."
+memory = """# What you remember about them
+Today is Saturday 2026-12-12.
+Their recurring mistakes: article ("I am engineer" → "I am an engineer").
+Expressions to reuse naturally: warm up.
+About them: Attended an AI agents meetup in Lyon. Works as a backend developer in a fintech."""
+turns = [
+  { role = "user", content = "I just watched a great movie with my sister, it was so funny." },
+]

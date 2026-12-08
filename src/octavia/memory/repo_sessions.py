@@ -77,3 +77,15 @@ async def close_now(db: aiosqlite.Connection, session_id: int, now: datetime) ->
 
 async def set_status(db: aiosqlite.Connection, session_id: int, status: str) -> None:
     await db.execute("UPDATE sessions SET status = ? WHERE id = ?", (status, session_id))
+
+
+# --- V1c: the memory block, frozen per session (committed on the main connection) ---
+async def get_memory_block(db: aiosqlite.Connection, session_id: int) -> str | None:
+    async with db.execute("SELECT memory_block FROM sessions WHERE id = ?", (session_id,)) as cur:
+        row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def set_memory_block(db: aiosqlite.Connection, session_id: int, text: str) -> None:
+    await db.execute("UPDATE sessions SET memory_block = ? WHERE id = ?", (text, session_id))
+    await db.commit()
