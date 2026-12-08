@@ -22,6 +22,35 @@ async def test_migrate_creates_tables_and_is_idempotent(tmp_path: Path) -> None:
     async with conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'") as cur:
         tables = {row[0] for row in await cur.fetchall()}
     assert {"processed_updates", "messages", "sessions", "llm_calls"} <= tables
+    assert {"analyst_runs", "error_occurrences", "expressions", "personal_facts"} <= tables
+    await conn.close()
+
+
+async def test_0003_check_constraints(tmp_path: Path) -> None:
+    conn = await dbmod.connect(tmp_path / "c.db")
+    await migrate(conn)
+    await conn.execute(
+        "INSERT INTO sessions (channel, started_at, last_activity_at) VALUES ('cli', 'x', 'x')"
+    )
+    await conn.execute(
+        "INSERT INTO analyst_runs (session_id, attempt, status, started_at) "
+        "VALUES (1, 1, 'running', 'x')"
+    )
+    with pytest.raises(Exception):  # noqa: B017 - sqlite IntegrityError
+        await conn.execute(
+            "INSERT INTO error_occurrences (session_id, run_id, category, original, corrected, "
+            "explanation_fr, occurred_at) VALUES (1, 1, 'spelling', 'a', 'b', 'c', 'x')"
+        )
+    with pytest.raises(Exception):  # noqa: B017
+        await conn.execute(
+            "INSERT INTO personal_facts (fact, follow_up_on, source_session_id, "
+            "updated_session_id, created_at, updated_at) VALUES ('abc', 'tomorrow', 1, 1, 'x', 'x')"
+        )
+    with pytest.raises(Exception):  # noqa: B017 - only one running analysis per session
+        await conn.execute(
+            "INSERT INTO analyst_runs (session_id, attempt, status, started_at) "
+            "VALUES (1, 2, 'running', 'x')"
+        )
     await conn.close()
 
 
@@ -33,7 +62,7 @@ async def test_0002_applies_on_a_v0_database_with_data(tmp_path: Path) -> None:
     )
     await conn.commit()
 
-    assert await migrate(conn) == 2
+    assert await migrate(conn) == len(load_migrations())
     async with conn.execute("SELECT content, session_id FROM messages") as cur:
         assert [tuple(r) for r in await cur.fetchall()] == [("hi", None)]
     await conn.close()
