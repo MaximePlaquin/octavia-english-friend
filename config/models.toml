@@ -54,6 +54,8 @@ input_usd_per_mtok = 2.00
 output_usd_per_mtok = 10.00
 cache_read_usd_per_mtok = 0.20
 prices_checked_on = "third-party 2026-12-05"
+# This model rejects "max_tokens" (HTTP 400, seen 2026-12-08): it wants max_completion_tokens.
+params = { max_tokens_field = "max_completion_tokens" }
 
 [models.mistral_medium]                 # TO VERIFY on docs.mistral.ai/inference/pricing
 provider = "mistral"
@@ -79,4 +81,5 @@ degraded = "haiku55"
 # ---------------------------------------------------------------- bake-off
 # Candidates whose provider has no API key in .env are skipped automatically.
 [bakeoff]
-candidates = ["sonnet55", "gpt_sol", "mistral_medium", "gemini_flash", "haiku55"]
+# Mistral left out for now (2026-12-08): outsider for the tutor role, to reconsider for analyst/degraded.
+candidates = ["sonnet55", "gpt_sol", "gemini_flash", "haiku55"]
