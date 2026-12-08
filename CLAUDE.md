@@ -121,5 +121,5 @@ sqlite3 data/octavia.db                       # inspect the DB
   - **Pending:** the user's manual tests (docs/setup.md §7 leftovers and §8).
 - **V1c** (closed loop): ✅ memory block frozen per session in the tutor prompt (ADR-018), `/stats`.
 - **V2** (voice): ✅ local Whisper small + Kokoro af_heart via PyAV (ADR-019); ~6 s end to end, 0 € audio. 138 tests.
-  - **Pending:** the user's first real voice chats on Telegram (docs/setup.md §10).
+  - Validated by the user on Telegram (2026-12-08): ~6 s per voice turn, prompt cache hit, ~0.0001 €/reply.
 - **Next:** V3 (proactive: daily challenge, follow-ups, weekly review). See [docs/roadmap.md](docs/roadmap.md).
