@@ -2,6 +2,10 @@
 # Each scenario is a short scripted history ending on a USER turn: every candidate model
 # writes only Octavia's NEXT reply, on exactly the same context (fair comparison).
 # The history must start with a user message (API requirement).
+# Optional fields (used by the automatic checks in the report):
+#   tip = "optional" | "never"   "never" = no real mistake, so a 💡 would be wrong
+#   body_correction_ok = true    the user asked for feedback/an explanation, so the body may
+#                                talk about the mistake (French help, interview practice)
 
 [[scenario]]
 id = "tense_meetup"
@@ -26,6 +30,7 @@ turns = [
 [[scenario]]
 id = "lost_figure_out"
 french_expected = true
+body_correction_ok = true
 focus = "Short French explanation of 'figure out' (contrast FR/EN), then straight back to English."
 turns = [
   { role = "user", content = "I started a side project but I don't know how to deploy it." },
@@ -45,6 +50,7 @@ turns = [
 
 [[scenario]]
 id = "interview_answer"
+body_correction_ok = true
 french_expected = false
 focus = "Interview practice: friendly, concrete feedback on phrasing ('I've been working… for 5 years', 'allowed us to cut costs')."
 turns = [
@@ -61,4 +67,33 @@ turns = [
   { role = "user", content = "I'm going to New York in January!!" },
   { role = "assistant", content = "No way!! 😍 Winter in NYC is magical. Just freezing. Like, actually freezing." },
   { role = "user", content = "I want to buy a new coat for go to New York in january, what do you advice me?" },
+]
+
+[[scenario]]
+id = "i_is_good"
+focus = "Recast 'I'm good' silently; never explain it in the body; one question; a 💡, if any, is one short line."
+turns = [
+  { role = "user", content = "Hey!" },
+  { role = "assistant", content = "Hey you! How are you doing today?" },
+  { role = "user", content = "i is good" },
+]
+
+[[scenario]]
+id = "tiny_slip"
+tip = "never"
+focus = "Spelling slips only ('im', 'to tired'): no 💡, no correction at all."
+turns = [
+  { role = "user", content = "Hi!" },
+  { role = "assistant", content = "Hey hey! What are you up to tonight?" },
+  { role = "user", content = "nothing special, im to tired after work lol" },
+]
+
+[[scenario]]
+id = "no_mistake"
+tip = "never"
+focus = "Correct message: no invented correction, no 💡, short with one question."
+turns = [
+  { role = "user", content = "Hi Octavia!" },
+  { role = "assistant", content = "Hiii! How was your week?" },
+  { role = "user", content = "Pretty intense, we shipped a big release on Friday, so I'm planning to sleep all weekend." },
 ]

@@ -1,9 +1,12 @@
-"""Blind bake-off: which model makes the best Octavia?  `uv run octavia-bakeoff <command>`
+"""Blind bake-off: which model (or which prompt) makes the best Octavia?
+`uv run octavia-bakeoff <command>`
 
   ping    one tiny call per candidate (checks keys/ids) + a cache check on Anthropic models
-  run     every candidate answers every scenario (same prompt, same context) → outputs.json
+  run     every candidate answers every scenario (same context) → outputs.json
+            default: model candidates from config/models.toml, one prompt
+            --prompts v1,current [--model haiku55]: prompt A/B on ONE model
   score   blind scoring in the terminal: replies shown as A/B/C…, shuffled per scenario
-  reveal  names revealed + scores, cost, latency → docs/evals/<date>-tutor-bakeoff.md
+  reveal  names + scores, automatic checks, cost, latency → docs/evals/<date>-tutor-<kind>.md
 
 Every call goes through the LLM gateway: it counts against the € caps and is logged in
 `llm_calls`. The run also has its own hard cap (BAKEOFF_CAP_EUR).
@@ -21,6 +24,7 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +40,8 @@ from octavia.prompts.loader import load_prompt
 SCENARIOS_PATH = Path("evals/tutor_scenarios.toml")
 RUNS_DIR = Path("data/evals")
 REPORTS_DIR = Path("docs/evals")
+PROMPT_BASE = "tutor_system"
+TIP_MARK = "💡"
 CRITERIA = {
     "natural": "Natural, American English",
     "correction": "Subtle, useful correction",
@@ -43,6 +49,14 @@ CRITERIA = {
     "length": "Length discipline (2–4 sentences)",
     "french": "French explanation quality",
 }
+# Heuristic: phrases that point out a mistake in the BODY of the reply (it should only recast).
+BODY_CORRECTION_RE = re.compile(
+    r"would say|you'?d say|we say|people say|is what (most )?\w+ (would )?say|instead of|"
+    r"you mean|the right (word|way|form)|\bcorrect(ion)?\b|should be|small thing|quick tip|"
+    r"by the way, it'?s",
+    re.IGNORECASE,
+)
+QUOTED_RE = re.compile(r"[\"“](.+?)[\"”]")
 
 
 # ------------------------------------------------------------------ pure helpers (tested)
@@ -52,23 +66,55 @@ class Scenario:
     french_expected: bool
     focus: str
     turns: tuple[ChatMessage, ...]
+    tip: str = "optional"  # "optional" | "never" (no 💡 expected: no real mistake)
+    body_correction_ok: bool = False  # True when the user asked for feedback / an explanation
+
+
+@dataclass(frozen=True)
+class Candidate:
+    label: str  # what the report shows, e.g. "haiku55" or "haiku55@v1"
+    model_alias: str
+    prompt_name: str
 
 
 def load_scenarios(path: Path = SCENARIOS_PATH) -> list[Scenario]:
     data = tomllib.loads(path.read_text("utf-8"))
-    return [
-        Scenario(
-            id=s["id"],
-            french_expected=bool(s.get("french_expected", False)),
-            focus=s.get("focus", ""),
-            turns=tuple(ChatMessage(t["role"], t["content"]) for t in s["turns"]),
+    out = []
+    for s in data["scenario"]:
+        tip = s.get("tip", "optional")
+        if tip not in ("optional", "never"):
+            raise ValueError(f"scenario {s['id']!r}: tip must be 'optional' or 'never'")
+        out.append(
+            Scenario(
+                id=s["id"],
+                french_expected=bool(s.get("french_expected", False)),
+                focus=s.get("focus", ""),
+                turns=tuple(ChatMessage(t["role"], t["content"]) for t in s["turns"]),
+                tip=tip,
+                body_correction_ok=bool(s.get("body_correction_ok", False)),
+            )
         )
-        for s in data["scenario"]
-    ]
+    return out
+
+
+def prompt_name_for(variant: str) -> str:
+    """'current' → tutor_system (production prompt), 'v1' → tutor_system_v1 (frozen copy)."""
+    return PROMPT_BASE if variant == "current" else f"{PROMPT_BASE}_{variant}"
+
+
+def parse_prompt_variants(spec: str, model: str) -> list[Candidate]:
+    variants = [v.strip() for v in spec.split(",") if v.strip()]
+    if len(variants) < 2 or len(set(variants)) != len(variants):
+        raise ValueError("--prompts needs at least 2 distinct variants, e.g. v1,current")
+    prompts_dir = resources.files("octavia.prompts")
+    for v in variants:
+        if not (prompts_dir / f"{prompt_name_for(v)}.md").is_file():
+            raise ValueError(f"unknown prompt variant {v!r}: no {prompt_name_for(v)}.md")
+    return [Candidate(f"{model}@{v}", model, prompt_name_for(v)) for v in variants]
 
 
 def anonymize(aliases: list[str], seed: int, scenario_id: str) -> dict[str, str]:
-    """letter → alias, shuffled differently for every scenario (deterministic per seed)."""
+    """letter → candidate label, shuffled differently for every scenario (deterministic)."""
     rng = random.Random(f"{seed}:{scenario_id}")
     shuffled = sorted(aliases)
     rng.shuffle(shuffled)
@@ -79,20 +125,68 @@ def count_sentences(text: str) -> int:
     return max(1, len(re.findall(r"[.!?…]+(?:\s|$)", text)))
 
 
+def split_tip(text: str) -> tuple[str, str | None]:
+    """(body, tip line) — the tip is everything from the first 💡 on."""
+    i = text.find(TIP_MARK)
+    if i < 0:
+        return text.strip(), None
+    return text[:i].strip(), text[i:].strip()
+
+
+def reply_checks(text: str) -> dict[str, Any]:
+    """Cheap, objective-ish measures of one reply (heuristics, not judgments)."""
+    body, tip = split_tip(text)
+    why_words = 0
+    if tip:
+        m = QUOTED_RE.search(tip)
+        why = tip[m.end() :] if m else ""
+        why_words = len(why.split())
+    return {
+        "body_sentences": count_sentences(body) if body else 0,
+        "questions": body.count("?"),
+        "paragraphs": len([p for p in re.split(r"\n\s*\n", body) if p.strip()]),
+        "has_tip": tip is not None,
+        "tip_why_words": why_words,
+        "body_flags_correction": bool(BODY_CORRECTION_RE.search(body)),
+    }
+
+
+def _pct(values: list[bool]) -> float | None:
+    return 100 * sum(values) / len(values) if values else None
+
+
 def aggregate(outputs: dict[str, Any], scores: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Per model: mean score per criterion, overall mean, favourites, length, latency, cost."""
+    """Per candidate: scores per criterion, overall, favourites, automatic checks, cost."""
     stats: dict[str, dict[str, Any]] = {}
     for sid, sc in outputs["scenarios"].items():
-        for letter, alias in sc["mapping"].items():
+        tip_policy = sc.get("tip", "optional")
+        body_ok = sc.get("body_correction_ok", False)
+        for letter, label in sc["mapping"].items():
             s = stats.setdefault(
-                alias,
-                {"crit": {}, "fav": 0, "words": [], "sentences": [], "latency": [], "cost": []},
+                label,
+                {
+                    "crit": {},
+                    "fav": 0,
+                    "words": [],
+                    "sentences": [],
+                    "latency": [],
+                    "cost": [],
+                    "checks": [],
+                    "flags": [],
+                    "unwanted": 0,
+                },
             )
-            r = sc["replies"][alias]
+            r = sc["replies"][label]
             s["words"].append(len(r["text"].split()))
             s["sentences"].append(count_sentences(r["text"]))
             s["latency"].append(r["latency_ms"])
             s["cost"].append(r["cost_eur_micros"])
+            ck = reply_checks(r["text"])
+            s["checks"].append(ck)
+            if not body_ok:
+                s["flags"].append(ck["body_flags_correction"])
+            if tip_policy == "never" and ck["has_tip"]:
+                s["unwanted"] += 1
             given = scores.get(sid, {})
             for crit, val in given.get("scores", {}).get(letter, {}).items():
                 if val is not None:
@@ -100,15 +194,24 @@ def aggregate(outputs: dict[str, Any], scores: dict[str, Any]) -> dict[str, dict
             if given.get("favourite") == letter:
                 s["fav"] += 1
     out = {}
-    for alias, s in stats.items():
+    for label, s in stats.items():
         crit = {c: statistics.mean(v) for c, v in s["crit"].items()}
         mean_cost = statistics.mean(s["cost"]) if s["cost"] else 0
-        out[alias] = {
+        checks = s["checks"]
+        whys = [c["tip_why_words"] for c in checks if c["has_tip"]]
+        out[label] = {
             "criteria": crit,
             "overall": statistics.mean(crit.values()) if crit else None,
             "favourites": s["fav"],
             "mean_words": statistics.mean(s["words"]),
             "mean_sentences": statistics.mean(s["sentences"]),
+            "mean_body_sentences": statistics.mean(c["body_sentences"] for c in checks),
+            "tip_rate": _pct([c["has_tip"] for c in checks]),
+            "tip_unwanted": s["unwanted"],
+            "multi_q_rate": _pct([c["questions"] > 1 for c in checks]),
+            "multi_para_rate": _pct([c["paragraphs"] > 1 for c in checks]),
+            "body_flag_rate": _pct(s["flags"]),
+            "mean_tip_why_words": statistics.mean(whys) if whys else None,
             "p50_latency_ms": statistics.median(s["latency"]),
             "eur_per_reply": micros_to_eur(round(mean_cost)),
             # 30 replies/day × 30 days, uncached: an upper-ish estimate.
@@ -117,45 +220,79 @@ def aggregate(outputs: dict[str, Any], scores: dict[str, Any]) -> dict[str, dict
     return out
 
 
-def render_report(outputs: dict[str, Any], scores: dict[str, Any]) -> str:
+def _f(v: float | None, fmt: str) -> str:
+    return "–" if v is None else format(v, fmt)
+
+
+def render_report(outputs: dict[str, Any], scores: dict[str, Any], run_name: str = "") -> str:
     agg = aggregate(outputs, scores)
     ranked = sorted(agg.items(), key=lambda kv: -(kv[1]["overall"] or 0))
+    kind = outputs.get("kind", "bakeoff")
+    title = "Tutor prompt A/B" if kind == "prompt_ab" else "Tutor bake-off"
+    if versions := outputs.get("prompt_versions"):
+        prompts = ", ".join(f"`{label}` = `{v}`" for label, v in versions.items())
+    else:
+        prompts = f"Prompt version `{outputs['prompt_version']}`"
+    run = f" · run `{run_name}`" if run_name else ""
     lines = [
-        f"# Tutor bake-off ({outputs['started_at'][:10]})",
+        f"# {title} ({outputs['started_at'][:10]})",
         "",
-        f"Prompt version `{outputs['prompt_version']}` · git `{outputs['git_sha']}` · "
-        f"seed {outputs['seed']} · {len(outputs['scenarios'])} scenarios, scored blind.",
+        f"{prompts} · git `{outputs['git_sha']}` · seed {outputs['seed']}{run} · "
+        f"{len(outputs['scenarios'])} scenarios, scored blind.",
         "",
-        "| Model | Overall /5 | "
+        "| Candidate | Overall /5 | "
         + " | ".join(CRITERIA.values())
         + " | ❤️ fav | Words | Sentences | p50 latency | € / reply | € / month* |",
         "|" + "---|" * (len(CRITERIA) + 8),
     ]
-    for alias, a in ranked:
-        crit = " | ".join(
-            f"{a['criteria'][c]:.1f}" if c in a["criteria"] else "–" for c in CRITERIA
-        )
-        overall = f"{a['overall']:.2f}" if a["overall"] is not None else "–"
+    for label, a in ranked:
+        crit = " | ".join(_f(a["criteria"].get(c), ".1f") for c in CRITERIA)
         lines.append(
-            f"| **{alias}** | {overall} | {crit} | {a['favourites']} | {a['mean_words']:.0f} | "
-            f"{a['mean_sentences']:.1f} | {a['p50_latency_ms']:.0f} ms | "
+            f"| **{label}** | {_f(a['overall'], '.2f')} | {crit} | {a['favourites']} | "
+            f"{a['mean_words']:.0f} | {a['mean_sentences']:.1f} | {a['p50_latency_ms']:.0f} ms | "
             f"{a['eur_per_reply']:.5f} | {a['eur_per_month']:.2f} |"
         )
-    lines += ["", "*30 replies/day × 30 days, without prompt-cache savings.", ""]
+    lines += [
+        "",
+        "*30 replies/day × 30 days, without prompt-cache savings.",
+        "",
+        "**Automatic checks (heuristics).** Body = the reply without the 💡 line.",
+        "",
+        "| Candidate | Body sentences | 💡 rate | 💡 when no mistake | >1 question | "
+        ">1 paragraph | Body points out a mistake | 💡 why (words) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for label, a in ranked:
+        lines.append(
+            f"| **{label}** | {a['mean_body_sentences']:.1f} | {_f(a['tip_rate'], '.0f')} % | "
+            f"{a['tip_unwanted']} | {_f(a['multi_q_rate'], '.0f')} % | "
+            f"{_f(a['multi_para_rate'], '.0f')} % | {_f(a['body_flag_rate'], '.0f')} % | "
+            f"{_f(a['mean_tip_why_words'], '.1f')} |"
+        )
+    lines.append("")
     for sid, sc in outputs["scenarios"].items():
         lines += [f"## {sid}", "", f"_Focus: {sc['focus']}_", ""]
         lines += [f"> **{t['role']}:** {t['content']}" for t in sc["turns"]] + [""]
         fav = scores.get(sid, {}).get("favourite")
-        for letter, alias in sc["mapping"].items():
+        for letter, label in sc["mapping"].items():
             mark = " ❤️" if letter == fav else ""
-            lines += [f"**{letter} = {alias}**{mark}", "", sc["replies"][alias]["text"], ""]
+            lines += [f"**{letter} = {label}**{mark}", "", sc["replies"][label]["text"], ""]
         if comment := scores.get(sid, {}).get("comment"):
             lines += [f"_Comment: {comment}_", ""]
     return "\n".join(lines)
 
 
+def report_path(outputs: dict[str, Any], run_name: str, reports_dir: Path = REPORTS_DIR) -> Path:
+    """One report per run: never overwrite the report of ANOTHER run (ADRs link to them)."""
+    kind = outputs.get("kind", "bakeoff")
+    path = reports_dir / f"{outputs['started_at'][:10]}-tutor-{kind}.md"
+    if path.exists() and f"`{run_name}`" not in path.read_text("utf-8"):
+        path = reports_dir / f"{run_name}-tutor-{kind}.md"
+    return path
+
+
 # ------------------------------------------------------------------ commands
-def _available(ctx: AppContext, aliases: tuple[str, ...]) -> list[str]:
+def _available(ctx: AppContext, aliases: tuple[str, ...] | list[str]) -> list[str]:
     ok = []
     for alias in aliases:
         spec = ctx.gateway.registry.model(alias)
@@ -168,7 +305,7 @@ def _available(ctx: AppContext, aliases: tuple[str, ...]) -> list[str]:
 
 async def cmd_ping(ctx: AppContext) -> None:
     hello = ChatRequest("Reply with exactly three words.", (ChatMessage("user", "Say hi!"),), 20)
-    persona = load_prompt("tutor_system").text
+    persona = load_prompt(PROMPT_BASE).text
     for alias in _available(ctx, ctx.gateway.registry.bakeoff_candidates):
         try:
             r = await ctx.gateway.complete(hello, purpose="smoke", model_alias=alias)
@@ -203,25 +340,43 @@ def _git_sha() -> str:
         return "unknown"
 
 
-async def cmd_run(ctx: AppContext, yes: bool, seed: int | None) -> Path | None:
-    scenarios = load_scenarios()
+def _candidates(ctx: AppContext, model: str | None, prompts: str | None) -> list[Candidate]:
+    if prompts:
+        alias = model or ctx.gateway.registry.roles["tutor"]
+        if not _available(ctx, [alias]):
+            return []
+        return parse_prompt_variants(prompts, alias)
     aliases = _available(ctx, ctx.gateway.registry.bakeoff_candidates)
-    if len(aliases) < 2:
+    return [Candidate(a, a, PROMPT_BASE) for a in aliases]
+
+
+async def cmd_run(
+    ctx: AppContext,
+    yes: bool,
+    seed: int | None,
+    *,
+    model: str | None = None,
+    prompts: str | None = None,
+) -> Path | None:
+    scenarios = load_scenarios()
+    candidates = _candidates(ctx, model, prompts)
+    if len(candidates) < 2:
         print("Need at least 2 candidates with an API key (see config/models.toml and .env).")
         return None
-    prompt = load_prompt("tutor_system")
+    kind = "prompt_ab" if prompts else "bakeoff"
+    loaded = {c.label: load_prompt(c.prompt_name) for c in candidates}
     max_tokens = ctx.settings.tutor_max_tokens
-    reqs = {s.id: ChatRequest(prompt.text, s.turns, max_tokens) for s in scenarios}
-    worst = sum(
-        ctx.gateway.worst_case_eur(reqs[s.id], ctx.gateway.registry.model(a))
+    reqs = {
+        (s.id, c.label): ChatRequest(loaded[c.label].text, s.turns, max_tokens)
         for s in scenarios
-        for a in aliases
-    )
+        for c in candidates
+    }
+    specs = {c.label: ctx.gateway.registry.model(c.model_alias) for c in candidates}
+    worst = sum(ctx.gateway.worst_case_eur(reqs[k], specs[k[1]]) for k in reqs)
     cap = round(ctx.settings.bakeoff_cap_eur * 1_000_000)
     print(
-        f"{len(scenarios)} scenarios × {len(aliases)} models = "
-        f"{len(scenarios) * len(aliases)} calls. Worst case ≈ {micros_to_eur(worst):.3f} € "
-        f"(cap {ctx.settings.bakeoff_cap_eur} €)."
+        f"{len(scenarios)} scenarios × {len(candidates)} candidates = {len(reqs)} calls. "
+        f"Worst case ≈ {micros_to_eur(worst):.3f} € (cap {ctx.settings.bakeoff_cap_eur} €)."
     )
     if not yes and (await asyncio.to_thread(input, "Go? [y/N] ")).strip().lower() != "y":
         return None
@@ -229,39 +384,47 @@ async def cmd_run(ctx: AppContext, yes: bool, seed: int | None) -> Path | None:
     seed = seed if seed is not None else random.randrange(1_000_000)
     started = datetime.now(UTC)
     outputs: dict[str, Any] = {
+        "kind": kind,
         "started_at": started.isoformat(),
         "seed": seed,
-        "prompt_version": prompt.version,
+        "prompt_versions": {label: p.version for label, p in loaded.items()},
         "git_sha": _git_sha(),
         "scenarios": {},
     }
+    if kind == "bakeoff":
+        outputs["prompt_version"] = load_prompt(PROMPT_BASE).version
     spent = 0
     for s in scenarios:
         replies = {}
-        for alias in aliases:
-            spec = ctx.gateway.registry.model(alias)
-            if spent + ctx.gateway.worst_case_eur(reqs[s.id], spec) > cap:
+        for c in candidates:
+            req = reqs[(s.id, c.label)]
+            if spent + ctx.gateway.worst_case_eur(req, specs[c.label]) > cap:
                 print("🛑 bake-off cap reached, stopping.")
                 break
             try:
                 r = await ctx.gateway.complete(
-                    reqs[s.id], purpose="bakeoff", model_alias=alias, prompt_version=prompt.version
+                    req,
+                    purpose="bakeoff",
+                    model_alias=c.model_alias,
+                    prompt_version=loaded[c.label].version,
                 )
             except (LLMError, BudgetExceeded) as exc:
-                print(f"❌ {s.id} / {alias}: {type(exc).__name__}")
+                print(f"❌ {s.id} / {c.label}: {type(exc).__name__}")
                 continue
             spent += r.cost_eur_micros
-            replies[alias] = {
+            replies[c.label] = {
                 "text": r.response.text.strip(),
                 "stop": r.response.stop_reason,
                 "latency_ms": r.response.latency_ms,
                 "cost_eur_micros": r.cost_eur_micros,
                 "usage": r.response.usage.__dict__,
             }
-            print(f"  ✓ {s.id:18} {alias}")
+            print(f"  ✓ {s.id:18} {c.label}")
         outputs["scenarios"][s.id] = {
             "focus": s.focus,
             "french_expected": s.french_expected,
+            "tip": s.tip,
+            "body_correction_ok": s.body_correction_ok,
             "turns": [{"role": t.role, "content": t.content} for t in s.turns],
             "replies": replies,
             "mapping": anonymize(list(replies), seed, s.id),
@@ -297,11 +460,11 @@ def cmd_score(run_dir: Path) -> None:
         for t in sc["turns"]:
             print(f"  {t['role']:>9}: {t['content']}")
         entry: dict[str, Any] = {"scores": {}}
-        for letter, alias in sc["mapping"].items():
-            print(f"\n--- Reply {letter} ---\n{sc['replies'][alias]['text']}\n")
+        for letter, label in sc["mapping"].items():
+            print(f"\n--- Reply {letter} ---\n{sc['replies'][label]['text']}\n")
             crits = {
-                c: _ask_int(label)
-                for c, label in CRITERIA.items()
+                c: _ask_int(name)
+                for c, name in CRITERIA.items()
                 if c != "french" or sc["french_expected"]
             }
             entry["scores"][letter] = crits
@@ -318,9 +481,10 @@ def cmd_reveal(run_dir: Path) -> None:
     scores_path = run_dir / "scores.json"
     scores = json.loads(scores_path.read_text()) if scores_path.exists() else {}
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = REPORTS_DIR / f"{outputs['started_at'][:10]}-tutor-bakeoff.md"
-    path.write_text(render_report(outputs, scores) + "\n")
-    print(render_report(outputs, scores).split("\n## ")[0])
+    report = render_report(outputs, scores, run_dir.name)
+    path = report_path(outputs, run_dir.name)
+    path.write_text(report + "\n")
+    print(report.split("\n## ")[0])
     print(f"\nFull report: {path}")
 
 
@@ -330,7 +494,7 @@ async def _with_ctx(fn: str, args: argparse.Namespace) -> None:
         if fn == "ping":
             await cmd_ping(ctx)
         else:
-            await cmd_run(ctx, args.yes, args.seed)
+            await cmd_run(ctx, args.yes, args.seed, model=args.model, prompts=args.prompts)
     finally:
         await close_context(ctx)
 
@@ -346,6 +510,8 @@ def main() -> None:
     run = sub.add_parser("run")
     run.add_argument("--yes", action="store_true")
     run.add_argument("--seed", type=int)
+    run.add_argument("--prompts", help="prompt A/B, e.g. v1,current (current = tutor_system.md)")
+    run.add_argument("--model", help="model alias for --prompts (default: the tutor role)")
     for name in ("score", "reveal"):
         sub.add_parser(name).add_argument("run", help="run folder name under data/evals/")
     args = parser.parse_args()
