@@ -1,0 +1,56 @@
+"""Builds the python-telegram-bot Application and registers guards, handlers and lifecycle hooks."""
+
+import structlog
+from telegram import Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    MessageHandler,
+    TypeHandler,
+    filters,
+)
+
+from octavia.bot import guards, handlers
+from octavia.config import Settings
+from octavia.context import AppContext
+from octavia.memory import db as dbmod
+from octavia.memory.migrate import migrate
+
+log = structlog.get_logger()
+
+
+def build_application(settings: Settings) -> Application:
+    async def on_startup(app: Application) -> None:
+        conn = await dbmod.connect(settings.database_path)
+        version = await migrate(conn)
+        app.bot_data["ctx"] = AppContext(settings=settings, db=conn)
+        me = await app.bot.get_me()
+        log.info("octavia.ready", bot=me.username, schema_version=version)
+
+    async def on_shutdown(app: Application) -> None:
+        ctx: AppContext | None = app.bot_data.get("ctx")
+        if ctx:
+            await ctx.db.close()
+            log.info("db.closed")
+
+    application = (
+        Application.builder()
+        .token(settings.telegram_bot_token.get_secret_value())
+        # Sequential processing: one update at a time, in order. Simpler and safe for a
+        # single-user bot (no race on the conversation history).
+        .concurrent_updates(False)
+        .post_init(on_startup)
+        .post_shutdown(on_shutdown)
+        .build()
+    )
+
+    # group -1 runs before the default group 0 → guards see every update first.
+    application.add_handler(TypeHandler(Update, guards.guard), group=-1)
+
+    application.add_handler(CommandHandler("start", handlers.start))
+    application.add_handler(CommandHandler("ping", handlers.ping))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.text_message))
+    application.add_handler(MessageHandler(filters.VOICE, handlers.voice_message))
+    application.add_error_handler(handlers.error_handler)
+
+    return application
