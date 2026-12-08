@@ -33,7 +33,7 @@ Le vrai risque, c'est un **bug** (une boucle, un retry infini, un prompt qui gon
 | 1 | **Coût calculé et enregistré à chaque appel**, dans la table `llm_calls` (tokens × prix du modèle, prix en config) | On sait exactement ce que coûte chaque jour et chaque fonctionnalité |
 | 2 | **Plafonds durs** : quotidien (par ex. 1 €) et mensuel (par ex. 15 €, jamais plus de 50 €), configurables | Un bug ne peut pas vider le budget |
 | 3 | **Mode dégradé** : au-delà de 80 % du plafond, on bascule sur le modèle économique ; à 100 %, Octavia te dit « *talk tomorrow!* » | Une dégradation progressive au lieu d'une panne |
-| 4 | **Modèles par rôle** : le meilleur modèle pour le tuteur (c'est la qualité perçue), un modèle économique ou un free tier pour l'analyste (traitement en lot, JSON validé) | On paie la qualité là où elle se voit |
+| 4 | **Modèles par rôle** : le modèle préféré à l'aveugle pour le tuteur (Haiku 5.5), un modèle plus rigoureux pour l'analyste (Sonnet 5.5, une fois par session) | On paie la qualité là où elle compte |
 | 5 | **Cache de prompt** : la partie fixe (persona + mémoire, mise à jour une fois par session) est placée **en tête** du prompt, la partie variable à la fin | Réduit fortement le prix des tokens d'entrée répétés chez les fournisseurs qui le proposent |
 | 6 | **Historique tronqué et résumé** : seuls les N derniers tours sont envoyés, le reste est résumé | L'entrée reste à peu près constante au lieu de croître |
 | 7 | **Réponses courtes** (`max_tokens` et une consigne dans le persona) | Moins cher, **et** meilleur pédagogiquement : c'est toi qui dois parler le plus |
@@ -62,6 +62,9 @@ Les prix des fournisseurs autres que Claude viennent de sites tiers : ils sont �
 
 **Conclusion :** le coût ne départage pas les fournisseurs, c'est la qualité qui tranche → **test à l'aveugle** (ADR-009).
 
-## 5. Les plafonds retenus
+## 5. Le choix final (ADR-013)
+Le test à l'aveugle a désigné **Haiku 5.5** pour Octavia : il est le mieux noté **et** le moins cher (environ **0,11 €/mois** pour 30 réponses par jour, cache non compté). **Sonnet 5.5** sera l'analyste de fin de session (V1b), là où la précision compte, pour quelques centimes par mois de plus. On est donc à **moins de 1 €/mois** prévu, très loin du plafond de 50 €.
+
+## 6. Les plafonds retenus
 - **Plafonds dans le code :** **1 € par jour** et **15 € par mois** (configurables, jamais plus de 50 €). Mode dégradé à 80 %, refus poli à 100 %.
 - **Ceinture de sécurité supplémentaire :** une **limite de dépense configurée dans la console de chaque fournisseur**. Même si notre code a un bug, l'API refuse de dépasser ce montant.

@@ -107,5 +107,6 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **V0** (foundations: echo bot, guards, SQLite, migrations): ✅ done, manually validated with a real bot (2026-12-08).
 - **V1a** (Octavia talks):
   - Code done, 66 tests green.
-  - **Pending:** the user's API keys, the blind bake-off with the user (`octavia-bakeoff`), then ADR-013 setting `[roles] tutor`, then the manual tests in docs/setup.md §7.
+  - Blind bake-off done (2026-12-08, ADR-013): **tutor = Haiku 5.5**, analyst = Sonnet 5.5 (V1b).
+  - **Pending:** the manual tests in docs/setup.md §7.
 - **Next:** V1b (end-of-session analyst + memory). See [docs/roadmap.md](docs/roadmap.md).

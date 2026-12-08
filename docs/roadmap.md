@@ -20,11 +20,11 @@
   - une CLI de dev pour discuter avec Octavia dans le terminal.
 - **État :**
   - ✅ le code est terminé : passerelle, deux adaptateurs, plafonds en €, sessions, CLI, Telegram et outil de test à l'aveugle, avec 66 tests.
-  - ⏳ reste à faire de ton côté : créer les clés API et régler une limite de dépense par fournisseur.
-  - ⏳ reste à faire ensemble : le **test à l'aveugle** et l'**ADR-013** (le choix du modèle), puis les tests manuels.
+  - ✅ clés API créées ; test à l'aveugle fait : **Haiku 5.5** pour Octavia, **Sonnet 5.5** pour l'analyste ([ADR-013](decisions.md)).
+  - ⏳ reste à faire : les tests manuels ([setup.md](setup.md) §7) et une limite de dépense dans la console de chaque fournisseur.
 
 ## V1b : l'analyste et la mémoire
-À la fin de chaque session (après 20 minutes d'inactivité), un seul appel LLM produit un JSON validé avec :
+À la fin de chaque session (après 20 minutes d'inactivité), un seul appel LLM (Sonnet 5.5) produit un JSON validé avec :
 - les erreurs, classées dans une taxonomie fermée ;
 - les expressions introduites par Octavia ;
 - les faits personnels à retenir ;

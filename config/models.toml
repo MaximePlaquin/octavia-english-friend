@@ -73,10 +73,13 @@ cache_read_usd_per_mtok = 0.075
 prices_checked_on = "third-party 2026-12"
 
 # ---------------------------------------------------------------- roles
-# tutor is provisional until the blind bake-off picks the winner (ADR-013).
+# ADR-013 (blind bake-off 2026-12-08): haiku55 won as tutor; sonnet55 is the end-of-session analyst
+# (precision on error detection matters there, and it runs once per session).
+# degraded = tutor on purpose: Haiku is already the cheapest model, so the 80 % switch is a no-op.
 [roles]
-tutor = "sonnet55"
+tutor = "haiku55"
 degraded = "haiku55"
+analyst = "sonnet55"
 
 # ---------------------------------------------------------------- bake-off
 # Candidates whose provider has no API key in .env are skipped automatically.

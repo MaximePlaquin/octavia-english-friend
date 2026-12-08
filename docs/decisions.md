@@ -81,3 +81,21 @@ Format : contexte, décision, alternatives écartées, conséquences.
 - **Décision :** les coûts sont stockés en entiers : `cost_usd_micros` et `cost_eur_micros` (1 µ€ = 0,000001 €), avec le taux de change appliqué noté sur chaque ligne. Comme les prix sont exprimés par million de tokens, *tokens × prix* donne directement des micro-dollars. Les montants sont arrondis à l'unité supérieure.
 - **Alternatives :** des `float` (qui accumulent des erreurs d'arrondi) ou des `Decimal` (inutilement lourds ici).
 - **Conséquences :** les sommes sont exactes et les plafonds sont comparés à des entiers.
+
+## ADR-013 : Haiku 5.5 pour Octavia, Sonnet 5.5 comme analyste (2026-12-08)
+- **Contexte :** le test à l'aveugle (ADR-009) a comparé Sonnet 5.5, GPT-6.2 Sol et Haiku 5.5 sur 6 scénarios, avec le même prompt (`b4a4fec02ed3`). Rapport complet : [evals/2026-12-08-tutor-bakeoff.md](evals/2026-12-08-tutor-bakeoff.md).
+
+  | Modèle | Note /5 | ❤️ | Latence p50 | € / mois (estimé) |
+  |---|---|---|---|---|
+  | Haiku 5.5 | 4,10 | 4 | 1,4 s | 0,11 |
+  | Sonnet 5.5 | 3,53 | 1 | 2,1 s | 1,97 |
+  | GPT-6.2 Sol | 2,57 | 0 | 3,6 s | 2,35 |
+
+- **Décision :**
+  - `tutor = "haiku55"` : il gagne sur tous les critères, à l'aveugle, et c'est le plus rapide ;
+  - `analyst = "sonnet55"` (V1b) : repérer et classer les erreurs demande plus de rigueur que converser, et l'appel n'a lieu qu'une fois par session, donc le surcoût est négligeable ;
+  - `degraded = "haiku55"` : le mode dégradé ne change plus de modèle, car Haiku est déjà le moins cher. Le refus à 100 % du plafond reste actif.
+- **Alternatives :** Sonnet pour le tuteur (environ 2 € de plus par mois, mais moins bien noté à l'aveugle) ; un mini-test de précision des corrections avant de trancher (jugé inutile par l'utilisateur).
+- **Limites :**
+  - 6 scénarios d'un seul tour, c'est peu. Le choix sera réévalué si Octavia rate trop d'erreurs ou perd sa personnalité dans les longues conversations ; repasser sur Sonnet ne demande qu'une ligne dans `config/models.toml` ;
+  - tous les modèles dépassent la cible de longueur (4,7 phrases en moyenne pour Haiku, contre 2 à 4 visées) : c'est à corriger dans le prompt.
