@@ -1,5 +1,6 @@
 """Builds the python-telegram-bot Application and registers guards, handlers and lifecycle hooks."""
 
+import asyncio
 import contextlib
 
 import structlog
@@ -21,6 +22,15 @@ from octavia.core.analysis_worker import AnalysisWorker
 log = structlog.get_logger()
 
 
+async def _warm_up(ctx: AppContext) -> None:
+    assert ctx.voice is not None
+    try:
+        await ctx.voice.warm_up()
+        log.info("voice.ready")
+    except Exception:  # a failed warm-up is retried (and reported) on the first voice note
+        log.exception("voice.warmup_failed")
+
+
 def build_application(settings: Settings) -> Application:
     async def on_startup(app: Application) -> None:
         ctx = await build_context(settings)
@@ -31,6 +41,9 @@ def build_application(settings: Settings) -> Application:
             worker = AnalysisWorker(ctx)
             worker.start()
             app.bot_data["worker"] = worker
+        if ctx.voice is not None:
+            # Load Whisper + Kokoro in the background (~1 s): the first voice note is then fast.
+            app.bot_data["voice_warmup"] = asyncio.create_task(_warm_up(ctx))
         with contextlib.suppress(Exception):  # the "/" menu in Telegram: nice to have
             await app.bot.set_my_commands(
                 [

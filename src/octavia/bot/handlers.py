@@ -7,11 +7,12 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from octavia import __version__
-from octavia.bot.send import split_for_telegram, typing
+from octavia.bot.send import recording_voice, split_for_telegram, typing
 from octavia.context import AppContext
 from octavia.core.memory_view import load_snapshot, render_stats
 from octavia.core.orchestrator import handle_user_text
 from octavia.core.sessions import close_open_session
+from octavia.core.voice import handle_user_voice
 from octavia.llm.pricing import micros_to_eur
 from octavia.memory import repo_messages
 from octavia.memory.migrate import get_schema_version
@@ -26,9 +27,9 @@ START_REPLY = (
     "(Et oui, je parle français aussi si jamais tu bloques 😉)"
 )
 
-VOICE_NOT_YET_REPLY = (
-    "Ooh, a voice note! 🎧 I can't listen to those just yet, "
-    "but I'm working on it. Text me for now?"
+VOICE_OFF_REPLY = "Ooh, a voice note! 🎧 I can't listen right now, could you text me instead?"
+VOICE_NOT_HEARD_REPLY = (
+    "Hmm, I couldn't catch anything in that one 🎧 Try again a bit closer to the mic?"
 )
 
 FALLBACK_REPLY = "Oops, something went wrong on my side 😬 Try again in a minute?"
@@ -105,9 +106,43 @@ async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     log.info("message.replied", status=reply.status, model=reply.model, cost_eur=reply.cost_eur)
 
 
+def voice_text(transcript: str, reply: str) -> str:
+    """The text companion of a voice reply: what Octavia heard, then what she said."""
+    return f"🎙️ You said: {transcript}\n\n{reply}"
+
+
 async def voice_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    assert update.effective_message
-    await update.effective_message.reply_text(VOICE_NOT_YET_REPLY)
+    message = update.effective_message
+    assert message and message.voice
+    app_ctx = _ctx(context)
+    log.info("voice.received", seconds=message.voice.duration, bytes=message.voice.file_size)
+    if app_ctx.voice is None:
+        await message.reply_text(VOICE_OFF_REPLY)
+        return
+
+    async with recording_voice(context.bot, message.chat_id):
+        file = await message.voice.get_file()
+        audio = bytes(await file.download_as_bytearray())  # in memory: never written to disk
+        turn = await handle_user_voice(
+            app_ctx, audio, "telegram", telegram_message_id=message.message_id
+        )
+
+    if turn.status == "not_heard":
+        await message.reply_text(VOICE_NOT_HEARD_REPLY)
+        return
+    if turn.status != "ok" or turn.reply is None or turn.transcript is None:
+        await message.reply_text(VOICE_OFF_REPLY)
+        return
+    if turn.speech is not None:
+        await message.reply_voice(voice=turn.speech.ogg, duration=round(turn.speech.duration_s))
+    for chunk in split_for_telegram(voice_text(turn.transcript, turn.reply.text)):
+        await message.reply_text(chunk)
+    log.info(
+        "voice.replied",
+        status=turn.reply.status,
+        spoken=turn.speech is not None,
+        cost_eur=turn.reply.cost_eur,
+    )
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:

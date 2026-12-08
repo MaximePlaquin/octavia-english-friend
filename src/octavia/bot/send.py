@@ -1,4 +1,4 @@
-"""Sending helpers: Telegram limits and the "typing…" indicator."""
+"""Sending helpers: Telegram limits and the "typing…" / "recording voice…" indicators."""
 
 import asyncio
 import contextlib
@@ -30,13 +30,15 @@ def split_for_telegram(text: str, limit: int = TELEGRAM_MAX_CHARS) -> list[str]:
 
 
 @contextlib.asynccontextmanager
-async def typing(bot: Bot, chat_id: int) -> AsyncIterator[None]:
-    """Keep "typing…" visible while the LLM thinks (Telegram shows it ~5 s per call)."""
+async def chat_action(
+    bot: Bot, chat_id: int, action: str = ChatAction.TYPING
+) -> AsyncIterator[None]:
+    """Keep "typing…" (or "recording voice…") visible while we work (~5 s per call)."""
 
     async def loop() -> None:
         while True:
             with contextlib.suppress(Exception):
-                await bot.send_chat_action(chat_id, ChatAction.TYPING)
+                await bot.send_chat_action(chat_id, action)
             await asyncio.sleep(4)
 
     task = asyncio.create_task(loop())
@@ -46,3 +48,11 @@ async def typing(bot: Bot, chat_id: int) -> AsyncIterator[None]:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+
+
+def typing(bot: Bot, chat_id: int) -> contextlib.AbstractAsyncContextManager[None]:
+    return chat_action(bot, chat_id, ChatAction.TYPING)
+
+
+def recording_voice(bot: Bot, chat_id: int) -> contextlib.AbstractAsyncContextManager[None]:
+    return chat_action(bot, chat_id, ChatAction.RECORD_VOICE)
