@@ -32,10 +32,10 @@ Le vrai risque, c'est un **bug** (une boucle, un retry infini, un prompt qui gon
 |---|---|---|
 | 1 | **Coût calculé et enregistré à chaque appel**, dans la table `llm_calls` (tokens × prix du modèle, prix en config) | On sait exactement ce que coûte chaque jour et chaque fonctionnalité |
 | 2 | **Plafonds durs** : quotidien (par ex. 1 €) et mensuel (par ex. 15 €, jamais plus de 50 €), configurables | Un bug ne peut pas vider le budget |
-| 3 | **Mode dégradé** : au-delà de 80 % du plafond, on bascule sur le modèle économique ; à 100 %, Octavia te dit « *talk tomorrow!* » | Une dégradation progressive au lieu d'une panne |
+| 3 | **Mode dégradé** : au-delà de 80 % du plafond, l'analyste et la rédaction des messages proactifs s'arrêtent, et la conversation passe au rôle `degraded` (aujourd'hui le même modèle, Haiku, déjà le moins cher : ADR-013) ; à 100 %, Octavia te dit « *I'm all talked out for today* » | Une dégradation progressive au lieu d'une panne |
 | 4 | **Modèles par rôle** : le modèle préféré à l'aveugle pour le tuteur (Haiku 5.5), un modèle plus rigoureux pour l'analyste (Sonnet 5.5, une fois par session) | On paie la qualité là où elle compte |
 | 5 | **Cache de prompt** : la partie fixe (persona + mémoire, mise à jour une fois par session) est placée **en tête** du prompt, la partie variable à la fin | Réduit fortement le prix des tokens d'entrée répétés chez les fournisseurs qui le proposent |
-| 6 | **Historique tronqué et résumé** : seuls les N derniers tours sont envoyés, le reste est résumé | L'entrée reste à peu près constante au lieu de croître |
+| 6 | **Historique tronqué** : seuls les derniers messages sont envoyés (environ 1 500 tokens), les plus anciens sont coupés par blocs, sans résumé | L'entrée reste à peu près constante au lieu de croître |
 | 7 | **Réponses courtes** (`max_tokens` et une consigne dans le persona) | Moins cher, **et** meilleur pédagogiquement : c'est toi qui dois parler le plus |
 | 8 | **Analyste une fois par session**, pas à chaque message | Environ 30 fois moins d'appels d'analyse |
 | 9 | **Audio 100 % local** (faster-whisper, Kokoro) | La voix coûte 0 € |
@@ -45,7 +45,7 @@ Le vrai risque, c'est un **bug** (une boucle, un retry infini, un prompt qui gon
 
 ## 3. Visibilité
 
-- `/stats` (V1c) affichera le **coût du jour et du mois** à côté de tes progrès en anglais.
+- `/stats` affiche le **coût du jour et du mois** à côté de tes progrès en anglais.
 - Les logs de chaque appel LLM incluent les tokens, le coût et la latence.
 
 ## 4. Comparatif des fournisseurs (relevé du 2026-12-08)
@@ -63,7 +63,7 @@ Les prix des fournisseurs autres que Claude viennent de sites tiers : ils sont �
 **Conclusion :** le coût ne départage pas les fournisseurs, c'est la qualité qui tranche → **test à l'aveugle** (ADR-009).
 
 ## 5. Le choix final (ADR-013)
-Le test à l'aveugle a désigné **Haiku 5.5** pour Octavia : il est le mieux noté **et** le moins cher (environ **0,11 €/mois** pour 30 réponses par jour, cache non compté). **Sonnet 5.5** sera l'analyste de fin de session (V1b), là où la précision compte, pour quelques centimes par mois de plus. **Mesure réelle de l'analyste (V1b) :** environ **0,017 € par session** (≈ 2 400 tokens d'entrée, ≈ 1 000 de sortie). À 1 ou 2 sessions par jour, ça fait **0,5 à 1 €/mois**. Total prévu : **environ 1 à 1,5 €/mois**, très loin du plafond de 50 €.
+Le test à l'aveugle a désigné **Haiku 5.5** pour Octavia : il est le mieux noté **et** le moins cher (environ **0,11 €/mois** pour 30 réponses par jour, cache non compté). **Sonnet 5.5** sera l'analyste de fin de session (V1b), là où la précision compte, pour quelques centimes par mois de plus. **Mesure réelle de l'analyste (V1b) :** environ **0,017 € par session** (≈ 2 400 tokens d'entrée, ≈ 1 000 de sortie) au premier essai, et **0,024 € en moyenne** sur 4 analyses (relevé du 2026-12-26). À 1 ou 2 sessions par jour, ça fait **0,7 à 1,5 €/mois**. Total prévu : **environ 1 à 2 €/mois**, très loin du plafond de 50 €.
 - **Garde-fous de l'analyste :** au plus 2 appels par tentative et 3 tentatives par session ; il ne tourne pas sur les sessions trop courtes ; il attend dès que le budget entre dans la zone dégradée (80 %).
 
 ## 6. Les plafonds retenus

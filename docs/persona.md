@@ -16,7 +16,7 @@
 - **Un anglais réel :** de l'**anglais américain**, avec contractions et tournures du quotidien, pas de l'anglais de manuel.
 
 ## Politique de correction
-Depuis le prompt v3 ([ADR-014](decisions.md)) :
+Règles posées par le prompt v3 ([ADR-014](decisions.md)), toujours valables. Le prompt a depuis gagné la mémoire et les notes vocales (ADR-018), puis la suite des messages proactifs (ADR-021) :
 
 1. **Le *recast*, silencieux, à chaque fois :** elle reprend la bonne forme dans sa réponse, **sans jamais signaler la faute** dans son message (pas de « *most people would say…* »).
    > Toi : *I have seen a great movie yesterday.*
@@ -38,7 +38,7 @@ Depuis le prompt v3 ([ADR-014](decisions.md)) :
 
 ## Les sujets
 - **Ceux qu'elle propose :** tech, IA, espace, sciences, anthropologie, mode, la vie à NYC et à Paris, ta journée, tes projets.
-- **Avec le mode entretien (V4) :** préparation d'entretiens en anglais pour des boîtes tech.
+- **Les entretiens :** elle joue déjà la recruteuse si tu le demandes dans la conversation. La V4 ajoutera un mode dédié (`/interview`) avec un débrief.
 
 ## À faire / à éviter
 

@@ -14,9 +14,9 @@
 | 1 | `0001_init.sql` | `processed_updates`, `messages` |
 | 2 | `0002_sessions_llm_calls.sql` | `sessions`, `llm_calls`, colonne `messages.session_id` |
 | 3 | `0003_memory.sql` | `analyst_runs`, `error_occurrences`, `expressions`, `expression_uses`, `personal_facts`, `session_metrics` |
-| 6 | `0006_proactive.sql` | `proactive_sends`, `app_prefs`, `llm_calls` reconstruite (purpose `proactive`) |
-| 5 | `0005_pronunciation.sql` | `pronunciation_drills`, `pronunciation_attempts`, `pronunciation_sound_results` (ADR-020) |
 | 4 | `0004_session_memory_block.sql` | colonne `sessions.memory_block` (le résumé de mémoire figé pour la session, ADR-018) |
+| 5 | `0005_pronunciation.sql` | `pronunciation_drills`, `pronunciation_attempts`, `pronunciation_sound_results` (ADR-020) |
+| 6 | `0006_proactive.sql` | `proactive_sends`, `app_prefs`, `llm_calls` reconstruite (purpose `proactive`) |
 
 ## Tables existantes (V0)
 
@@ -50,7 +50,7 @@
 **`llm_calls` :** le registre de chaque appel LLM, réussi ou non. C'est la source de vérité du budget.
 | Colonne | Note |
 |---|---|
-| `purpose` | `tutor`, `analyst`, `bakeoff` ou `smoke` |
+| `purpose` | `tutor`, `analyst`, `proactive`, `bakeoff` ou `smoke` |
 | `role` | `tutor`, `degraded` ou `analyst` |
 | `status` | `ok`, `truncated` (réponse coupée), `refused` (refus du modèle) ou `error` |
 | `input_tokens` | tokens d'entrée **hors cache** |

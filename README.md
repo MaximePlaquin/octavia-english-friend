@@ -4,7 +4,7 @@
 
 I'm a French speaker working towards fluent American English. I built Octavia for my own daily practice, and to learn how LLM applications work under the hood: orchestration, memory, evaluation, cost control and audio. That's why there is no LangChain or agent framework here.
 
-`Python 3.12` · `asyncio` · `SQLite` · `Claude (Haiku + Sonnet)` · `Whisper` · `Kokoro TTS` · `wav2vec2 / ONNX` · `193 tests`
+`Python 3.12` · `asyncio` · `SQLite` · `Claude (Haiku + Sonnet)` · `Whisper` · `Kokoro TTS` · `wav2vec2 / ONNX` · `194 tests`
 
 **Contents:** [What it does](#what-it-does) · [Architecture](#architecture) · [Engineering highlights](#engineering-highlights) · [Results](#results) · [Limits and next steps](#limits-and-next-steps) · [Run it](#run-it) · [How it was built](#how-it-was-built) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
 
@@ -127,7 +127,7 @@ Other commands:
 
 ```bash
 uv run octavia-chat             # talk to Octavia in the terminal, without Telegram
-uv run pytest                   # 193 tests, no network needed
+uv run pytest                   # 194 tests, no network needed
 uv run octavia-bakeoff run      # blind model comparison (calls paid APIs)
 ```
 

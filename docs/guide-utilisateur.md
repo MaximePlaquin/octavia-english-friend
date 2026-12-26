@@ -10,7 +10,7 @@ Octavia est **une amie new-yorkaise sur Telegram** qui t'aide à parler un angla
 - Tu lui écris (ou tu lui envoies des **notes vocales**) comme à une amie : ta journée, ton boulot, une série, la tech…
 - Elle répond **court** (2 à 4 phrases) et pose **une** question pour relancer.
 - Elle **se souvient** de toi d'une conversation à l'autre : tes erreurs fréquentes, les expressions qu'elle t'a apprises, ce que tu lui as raconté.
-- Elle t'écrit **une fois par jour** si tu ne lui as pas parlé, pour garder le rythme.
+- Elle t'écrit **une fois par jour au maximum**, si tu ne lui as pas parlé, pour garder le rythme.
 - Elle peut te faire **travailler ta prononciation** (`/pronounce`).
 
 Ce n'est pas un cours : pas de grammaire, pas d'exercices scolaires. Le but, c'est la **fluidité**.
@@ -80,7 +80,7 @@ La ligne « You said » te permet de vérifier comment ta phrase a été compris
 Écris en français, ou « je comprends pas », « hein ? ». Elle t'explique **brièvement en français**, puis repasse à l'anglais.
 
 ### Pratiquer un entretien tech
-Demande-lui : *« Can we practice a job interview for a backend role? »*. Elle joue la recruteuse et te donne **un** conseil précis à chaque réponse.
+Demande-lui : *« Can we practice a job interview for a backend role? »*. Elle joue la recruteuse et te donne **un** conseil précis à chaque réponse. (Un mode dédié, avec un bilan à la fin, est prévu en V4.)
 
 ---
 
@@ -121,7 +121,7 @@ Si tu envoies une note vocale qui n'a rien à voir avec la phrase, Octavia compr
 
 - **Une fois par jour maximum**, vers **19h** (réglable avec `/nudge 18:30`), et **seulement si vous n'avez pas encore parlé ce jour-là**.
 - C'est un petit message pour relancer : prendre des nouvelles d'un événement que tu lui avais raconté, un mini-défi, une expression à placer, une invitation à `/pronounce`…
-- **Le dimanche**, c'est un petit **bilan de la semaine**.
+- **Le dimanche**, c'est un petit **bilan de la semaine**. Il arrive même si vous avez déjà parlé ce jour-là.
 - Si tu ne réponds pas plusieurs jours de suite, elle écrit moins souvent. `/nudge off` pour arrêter complètement.
 
 ---
@@ -140,8 +140,8 @@ Ensuite, elle s'en sert naturellement : elle te demandera comment s'est passé l
 ## 8. Combien ça coûte ? 💶
 
 - La voix et la prononciation tournent **sur ton ordinateur** : **0 €**.
-- Chaque réponse d'Octavia coûte environ **0,0001 à 0,001 €**, l'analyse d'une conversation ≈ **0,02 €**.
-- Des **plafonds** sont intégrés (par défaut 1 €/jour et 15 €/mois, jamais plus de 50 €). Près du plafond, le bot passe en mode économique ; au plafond, il s'arrête poliment jusqu'au lendemain.
+- Chaque réponse d'Octavia coûte environ **0,0001 €**, l'analyse d'une conversation ≈ **0,02 €**.
+- Des **plafonds** sont intégrés (par défaut 1 €/jour et 15 €/mois, jamais plus de 50 €). À 80 % du plafond, le bot met en pause l'analyse des conversations pour garder le reste du budget à la discussion ; au plafond, il s'arrête poliment jusqu'au lendemain.
 - `/ping` ou `/stats` affichent les dépenses.
 
 ---
@@ -164,7 +164,7 @@ Mêmes commandes (`/stats`, `/pronounce`, `/nudge`, `/new`…) plus quelques out
 | « I can't listen right now » sur une note vocale | Les modèles de voix ne sont pas installés : `uv run octavia-voice setup`. |
 | Première note vocale lente (~15 s) | Normal : les modèles se chargent au démarrage. Ensuite ≈ 6 s. |
 | Message trop long refusé | Limite de 2 000 caractères par message (et 2 min par note vocale). |
-| Octavia ne m'écrit jamais en premier | `/nudge` pour voir l'état. Elle n'écrit pas si vous avez déjà parlé aujourd'hui, ni hors de 7h–23h. |
+| Octavia ne m'écrit jamais en premier | `/nudge` pour voir l'état. Elle n'écrit pas si vous avez déjà parlé aujourd'hui (sauf le bilan du dimanche), ni hors de 7h–23h. |
 | « I'm all talked out for today 😅 » | Le plafond du jour est atteint : ça repart demain. Ajustable dans `.env` (`BUDGET_DAILY_EUR`). |
 
 Pour aller plus loin côté technique : [architecture.md](architecture.md) et le schéma [architecture.excalidraw](architecture.excalidraw).

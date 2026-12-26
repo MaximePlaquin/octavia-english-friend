@@ -25,7 +25,7 @@
 - **Les adaptateurs :** chaque fournisseur est un adaptateur interchangeable.
 - **Le choix du modèle :** il dépend de `config/models.toml`, avec un modèle par rôle (`tutor`, `degraded`, puis `analyst`).
 
-## Les modules (V1a)
+## Les modules
 
 | Module | Rôle |
 |---|---|
@@ -33,7 +33,7 @@
 | `bootstrap.py` | Construit l'`AppContext` (registre des modèles, adaptateurs, base, passerelle). Partagé par le bot, la CLI et le test à l'aveugle |
 | `config.py` | `Settings` : clés API, plafonds, réglages LLM, validés au démarrage |
 | `context.py` | `AppContext` : settings, base, passerelle, horloge |
-| `bot/` | Garde-fous, handlers (`/start`, `/ping`, `/new`, texte), `send.py` (découpage à 4096 caractères, indicateur « en train d'écrire ») |
+| `bot/` | Garde-fous, handlers (`/start`, `/ping`, `/new`, `/stats`, `/pronounce`, `/nudge`, texte, voix), `send.py` (découpage à 4096 caractères, indicateur « en train d'écrire ») |
 | `core/orchestrator.py` | `handle_user_text()` : session, historique, requête, passerelle, gestion de la raison d'arrêt, enregistrement |
 | `core/llm_gateway.py` | Vérification du budget, bascule éventuelle sur le modèle dégradé, appel avec délai maximal, calcul du coût, une ligne dans `llm_calls` (même en cas d'échec) |
 | `core/budget.py` | Règle pure : *dépensé + pire cas ≤ plafond* ; bornes du jour et du mois en heure de Paris |
@@ -63,7 +63,7 @@
 4. **Tuteur** : persona + historique tronqué + ton message, le tout formant une `ChatRequest`.
 5. **Passerelle** :
    - si la dépense déjà faite plus le pire cas de cet appel dépasse un plafond → refus poli, **aucun appel** ;
-   - au-delà de 80 % d'un plafond → bascule sur le modèle `degraded` ;
+   - au-delà de 80 % d'un plafond → bascule sur le modèle `degraded` (aujourd'hui le même, Haiku : ADR-013) ;
    - sinon → appel au fournisseur, limité à 60 s, retries compris.
 6. **Comptabilité** : tokens (hors cache, lus en cache, écrits en cache, sortie), coût en µ€, latence → `llm_calls`.
 7. **Raison d'arrêt** :
@@ -85,7 +85,7 @@
    - **valide** le JSON élément par élément et vérifie que chaque citation existe vraiment ;
    - **écrit** toute la mémoire de la session dans **une seule transaction**.
 
-**Deux connexions SQLite :** `ctx.db` pour les handlers et la passerelle, `ctx.bg_db` pour l'analyste. Une connexion SQLite = une transaction : si l'analyste partageait celle des handlers, un `commit` ou un `rollback` de l'un emporterait les écritures de l'autre. Règle : jamais de transaction ouverte pendant un appel LLM.
+**Trois connexions SQLite :** `ctx.db` pour les handlers et la passerelle, `ctx.bg_db` pour l'analyste, et une troisième pour le `ProactiveWorker` (V3). Une connexion SQLite = une transaction : si l'analyste partageait celle des handlers, un `commit` ou un `rollback` de l'un emporterait les écritures de l'autre. Règle : jamais de transaction ouverte pendant un appel LLM.
 
 ## En arrière-plan : Octavia écrit en premier (V3)
 

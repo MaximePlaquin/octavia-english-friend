@@ -204,14 +204,14 @@ Format : contexte, décision, alternatives écartées, conséquences.
 - **Limites :**
   - Kokoro est « trop parfait » : le vrai calibrage se fera sur tes enregistrements. Les phonèmes sont gardés à chaque essai pour ajuster les seuils plus tard.
   - L'accent tonique et l'intonation ne sont pas évalués.
-  - espeak-ng est sous GPL-3 : c'est sans conséquence pour un usage personnel non distribué.
+  - espeak-ng est sous GPL-3 : sans conséquence pour lancer le bot chez soi. Depuis que le dépôt est public, voir l'[ADR-022](#adr-022--licence-mit-2026-12-26) pour la redistribution.
 
 ## ADR-021 : Octavia écrit en premier, au plus une fois par jour (2026-12-08)
 - **Décision :**
   - **Un `ProactiveWorker` asyncio** (comme l'ADR-015) se pose chaque minute une seule question : « un message est-il dû, et pas encore envoyé ? ». Il a sa propre connexion SQLite.
   - **Quand :**
     - à 19 h (heure de Paris) par défaut, avec une fenêtre de rattrapage jusqu'à 22 h si le bot était éteint, et jamais la nuit (de 07 h à 23 h uniquement, donc jamais sur un changement d'heure) ;
-    - **pas** si tu as déjà pratiqué sur Telegram aujourd'hui (message ou exercice de prononciation) ;
+    - **pas** si tu as déjà pratiqué sur Telegram aujourd'hui (message ou exercice de prononciation), sauf le dimanche : le bilan part quand même ;
     - pas en pleine conversation ;
     - après 3 messages sans réponse, il espace à un message tous les 3 jours.
   - **Au plus une fois (ADR-006) :**

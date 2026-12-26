@@ -122,7 +122,7 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **V0** (foundations: echo bot, guards, SQLite, migrations): ✅ done, manually validated with a real bot (2026-12-08).
 - **V1a** (Octavia talks): ✅
   - Blind bake-off done (2026-12-08, ADR-013): **tutor = Haiku 5.5**, analyst = Sonnet 5.5 (V1b).
-  - Tutor prompt v3 (ADR-014), chosen by a blind prompt A/B with automatic checks.
+  - Tutor prompt v3 (ADR-014), chosen by a blind prompt A/B with automatic checks. Extended since (ADR-018 memory + voice, ADR-021 opener); older versions are frozen up to v4.
 - **V1b** (end-of-session analyst + memory): ✅ code done, 120 tests green, real run OK (0.017 €/session). ADR-015/016/017.
   - **Pending:** the user's manual tests (docs/setup.md §7 leftovers and §8).
 - **V1c** (closed loop): ✅ memory block frozen per session in the tutor prompt (ADR-018), `/stats`.

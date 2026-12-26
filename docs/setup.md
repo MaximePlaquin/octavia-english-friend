@@ -19,16 +19,16 @@
 uv sync
 cp .env.example .env
 ```
-Remplis `TELEGRAM_BOT_TOKEN` et `ALLOWED_USER_ID` dans `.env`, puis lance le bot :
+Remplis `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_ID` et `ANTHROPIC_API_KEY` dans `.env` (pour créer la clé : voir le §5), puis lance le bot :
 ```bash
 uv run octavia
 ```
-Tu dois voir dans les logs `octavia.ready bot=<ton_bot> schema_version=1`.
+Tu dois voir dans les logs `context.ready` (avec `schema_version=6`), puis `octavia.ready` avec le nom de ton bot. Sans clé Anthropic, le bot démarre mais Octavia ne peut pas répondre (log `llm.role_without_key`).
 
-## 4. Tests manuels de la V0
+## 4. Tests manuels de base
 1. `/start` : Octavia te salue.
 2. `/ping` : tu obtiens « pong » avec la version, le schéma, le nombre de messages et l'uptime.
-3. Un texte quelconque : il te revient précédé de `(echo)`.
+3. Un texte quelconque en anglais : Octavia te répond.
 4. **Autorisation :** mets un `ALLOWED_USER_ID` faux, relance, écris au bot. Il ne doit **rien** répondre et un log `guard.unauthorized` doit apparaître. Remets ensuite la bonne valeur.
 5. **Hors ligne :** coupe le bot (Ctrl+C), envoie 2 messages, relance. Les 2 sont traités **une seule fois**. Relance encore : aucun doublon.
 6. **Taille :** colle un texte de plus de 2000 caractères. Octavia te demande de le découper.
@@ -91,7 +91,7 @@ uv run octavia-chat
    - `/debug` : tokens, cache et coût du dernier appel. À partir du 2e message, `cache_read` doit être supérieur à 0.
    - `/cost` : dépense du jour et du mois.
    - `/new` : démarre une nouvelle session.
-3. **Mode dégradé :** relance avec `BUDGET_DAILY_EUR=0.01`. Après quelques messages, le log `budget.degraded` apparaît, puis Octavia répond « *talk tomorrow!* » sans faire de nouvel appel.
+3. **Mode dégradé :** relance avec `BUDGET_DAILY_EUR=0.01`. Après quelques messages, le log `budget.degraded` apparaît (le modèle reste Haiku, déjà le moins cher), puis Octavia répond « *I'm all talked out for today* » sans faire de nouvel appel.
 4. **Telegram :**
    - `uv run octavia`, puis écris au bot : l'indicateur « en train d'écrire… » s'affiche, puis la réponse arrive.
    - `/ping` affiche la dépense du jour et du mois.
@@ -175,7 +175,7 @@ uv run octavia-voice check
 2. **Un vrai envoi :** mets `NUDGE_TIME` 2 minutes plus tard dans `.env` (par exemple `NUDGE_TIME=16:42`), relance `uv run octavia` et n'écris rien. Le message arrive dans la minute qui suit l'heure, et le log `proactive.sent` apparaît.
 3. **Pas de doublon :** relance le bot, aucun second message n'arrive. Vérifie avec `sqlite3 data/octavia.db "select local_date, status, content_kind, text_source from proactive_sends"`.
 4. **La continuité :** réponds au message, même une heure plus tard. Octavia enchaîne sur ce qu'elle t'a écrit, sans te re-saluer.
-5. **Le silence :** si tu as déjà parlé à Octavia dans la journée, elle ne t'écrit pas.
+5. **Le silence :** si tu as déjà parlé à Octavia dans la journée, elle ne t'écrit pas. Exception : le bilan du dimanche.
 6. **Dans Telegram :** `/nudge` (l'état), `/nudge 18:30`, `/nudge off`, `/nudge on`.
 7. **Remets ensuite ton heure** dans `.env` (19:00 par défaut, ou supprime la ligne).
 

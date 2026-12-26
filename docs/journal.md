@@ -7,6 +7,10 @@ Format : `date · jalon · ce qui a changé · décisions (ADR) · ce qui reste`
 
 ---
 
+## 2026-12-26 · Contradictions entre la doc et le code corrigées
+- **Bug :** les défis quotidiens n'avaient pas de consigne pour 4 catégories d'erreurs sur 9 (`calque`, `basic_vocabulary`, `phrasal_idiom`, `naturalness`), à cause de noms de catégories périmés. Un test vérifie maintenant que chaque catégorie a la sienne (194 tests).
+- **Doc :** exception du dimanche, installation (`setup.md`), mode dégradé, coûts mesurés, licence (ADR-020), connexions SQLite.
+
 ## 2026-12-26 · Contexte complété
 - [maintenance.md](maintenance.md) §8 et §9 : règles du dépôt public, et ce qui n'est pas sur GitHub (dont la base, à sauvegarder à la main).
 - L'hébergement (V4) est reporté : pas nécessaire pour l'instant.
