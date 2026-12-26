@@ -64,7 +64,8 @@
 - **Le dimanche,** un bilan de ta semaine.
 - **Garde-fous :** au plus un message par jour, réservé avant l'envoi (jamais de doublon), pas la nuit, espacement si tu ne réponds pas, et pause automatique si tu bloques le bot (ADR-021).
 
-## V4 : le mode entretien et la production
+## V4 : le mode entretien et la production (pas commencé)
+Pas urgent : le bot est utilisable tel quel sur le Mac, l'hébergement peut attendre (décidé le 2026-12-26).
 - Le mode `/interview` (recruteuse américaine, puis débrief).
 - Docker et déploiement sur le VPS.
 - Des sauvegardes chiffrées de la base.

@@ -153,3 +153,29 @@ Ce sont elles qui gardent le projet sûr, pas cher et lisible.
 2. `uv run ruff check --fix . && uv run ruff format .`
 3. Docs à jour **dans le même commit** : ADR si décision, [data-model.md](data-model.md) si schéma, [journal.md](journal.md) pour toute étape notable, statut dans `CLAUDE.md`.
 4. Jamais `.env`, `data/`, `models/`, ni fichier audio.
+
+---
+
+## 8. Le dépôt GitHub est public
+
+- Dépôt : `https://github.com/MaximePlaquin/octavia-english-friend`, licence MIT ([ADR-022](decisions.md)).
+- **Tout push est visible par tout le monde.** Une clé poussée par erreur doit être **révoquée tout de suite** chez le fournisseur : l'effacer du dépôt ne suffit pas.
+- **Adresse des commits :** GitHub refuse un push qui expose l'adresse privée. Le réglage est propre à chaque clone, donc à refaire sur une nouvelle machine (adresse affichée dans GitHub → Settings → Emails) :
+  ```bash
+  git config --local user.email "<id>+<login>@users.noreply.github.com"
+  ```
+- **Fichier ajouté mais absent de GitHub ?** Vérifie avec `git status --ignored`. Pour être sûr que le projet marche chez les autres, teste sur un clone neuf.
+
+## 9. Ce qui n'est PAS sur GitHub
+
+| Quoi | Si on le perd |
+|---|---|
+| `data/octavia.db` | Toute la mémoire d'Octavia est perdue (conversations, erreurs, progrès). **Pas de sauvegarde automatique avant la V4.** |
+| `.env` | À recréer depuis `.env.example`, avec de nouvelles clés. |
+| `models/` | Rien de grave : `uv run octavia-voice setup` les retélécharge. |
+
+Sauvegarder la base, même si le bot tourne (la copie contient tes conversations : garde-la en lieu sûr) :
+```bash
+sqlite3 data/octavia.db ".backup 'data/octavia-backup.db'"
+```
+Copie ensuite ce fichier **hors du Mac**.

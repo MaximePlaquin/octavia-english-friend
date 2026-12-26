@@ -116,6 +116,7 @@ sqlite3 data/octavia.db                       # inspect the DB
 - **Git and dependencies:**
   - Small, focused commits.
   - Ask before adding a dependency.
+  - The GitHub repo is **public** (MIT, ADR-022): push only when the user asks, and check that no secret or personal data is included. Commit with the GitHub `noreply` email (docs/maintenance.md §8).
 
 ## Current status
 - **V0** (foundations: echo bot, guards, SQLite, migrations): ✅ done, manually validated with a real bot (2026-12-08).
@@ -131,4 +132,5 @@ sqlite3 data/octavia.db                       # inspect the DB
   - **Pending:** calibration on the user's real recordings (docs/setup.md §11).
 - **V3** (proactive): ✅ Octavia texts first once a day (follow-ups, challenges, /pronounce invites), Sunday review, `/nudge`, at-most-once (ADR-021). 193 tests.
   - **Pending:** the user's real check (docs/setup.md §12).
-- **Next:** V4 (`/interview` mode, Docker, VPS, encrypted backups). See [docs/roadmap.md](docs/roadmap.md).
+- **Open source** (2026-12-26): public repo, MIT license (ADR-022).
+- **Next:** no rush, the user said hosting can wait (2026-12-26). V4 (`/interview` mode, Docker, VPS, encrypted backups). See [docs/roadmap.md](docs/roadmap.md).

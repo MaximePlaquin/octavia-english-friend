@@ -7,6 +7,10 @@ Format : `date · jalon · ce qui a changé · décisions (ADR) · ce qui reste`
 
 ---
 
+## 2026-12-26 · Contexte complété
+- [maintenance.md](maintenance.md) §8 et §9 : règles du dépôt public, et ce qui n'est pas sur GitHub (dont la base, à sauvegarder à la main).
+- L'hébergement (V4) est reporté : pas nécessaire pour l'instant.
+
 ## 2026-12-26 · Le projet devient open source (licence MIT)
 - Dépôt passé en **public**. Ajout de `LICENSE` (MIT), et des sections *Contributing* et *License* dans le README.
 - **Décisions :** ADR-022 (MIT pour notre code ; `phonemizer` et eSpeak NG restent sous GPL-3.0).
