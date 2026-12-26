@@ -234,3 +234,9 @@ Format : contexte, décision, alternatives écartées, conséquences.
   - APScheduler ou la JobQueue (une dépendance, et un état en mémoire) ;
   - ouvrir une session au moment de l'envoi (elle serait fermée au bout de 20 min, et l'analyste verrait une session sans message de ta part) ;
   - des modèles de texte seulement (répétitifs en 2 semaines, et c'est la répétition qui donne l'impression de spam).
+
+## ADR-022 : Licence MIT (2026-12-26)
+- **Contexte :** le dépôt est public, et le but est que chacun puisse cloner, utiliser et modifier le projet. Sans licence, tous les droits restent réservés par défaut.
+- **Décision :** le code du dépôt est sous licence MIT, la plus simple : on peut tout faire, à condition de garder la mention de copyright.
+- **Conséquence :** `phonemizer` et eSpeak NG sont sous GPL-3.0. Lancer le bot chez soi ne pose pas de problème, mais **redistribuer** l'application avec ces dépendances (une image Docker publiée en V4, par exemple) impose de respecter la GPL.
+- **Alternative :** GPL-3.0, plus cohérente avec ces dépendances, mais qui oblige à publier sous GPL toute version modifiée que l'on distribue.

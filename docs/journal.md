@@ -7,6 +7,11 @@ Format : `date · jalon · ce qui a changé · décisions (ADR) · ce qui reste`
 
 ---
 
+## 2026-12-26 · Le projet devient open source (licence MIT)
+- Dépôt passé en **public**. Ajout de `LICENSE` (MIT), et des sections *Contributing* et *License* dans le README.
+- **Décisions :** ADR-022 (MIT pour notre code ; `phonemizer` et eSpeak NG restent sous GPL-3.0).
+- **Attention :** tout push est désormais visible par tout le monde.
+
 ## 2026-12-26 · Projet sur GitHub et README de présentation
 - Dépôt privé `MaximePlaquin/octavia-english-friend`. Le `README.md` devient la **présentation du projet** (en anglais, pour un recruteur ou un développeur) : fonctionnalités, architecture, choix techniques, résultats mesurés, limites.
 - Secrets vérifiés sur tout l'historique poussé : aucun.

@@ -6,7 +6,7 @@ I'm a French speaker working towards fluent American English. I built Octavia fo
 
 `Python 3.12` · `asyncio` · `SQLite` · `Claude (Haiku + Sonnet)` · `Whisper` · `Kokoro TTS` · `wav2vec2 / ONNX` · `193 tests`
 
-**Contents:** [What it does](#what-it-does) · [Architecture](#architecture) · [Engineering highlights](#engineering-highlights) · [Results](#results) · [Limits and next steps](#limits-and-next-steps) · [Run it](#run-it) · [How it was built](#how-it-was-built) · [Documentation](#documentation)
+**Contents:** [What it does](#what-it-does) · [Architecture](#architecture) · [Engineering highlights](#engineering-highlights) · [Results](#results) · [Limits and next steps](#limits-and-next-steps) · [Run it](#run-it) · [How it was built](#how-it-was-built) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
 
 ## What it does
 
@@ -73,7 +73,7 @@ flowchart LR
 
 **Private by design.** The bot answers a single Telegram account, audio is processed on the machine and never written to disk by the bot, and message content is only logged at debug level. Text does go to the LLM provider, and Telegram carries the messages.
 
-All 21 design decisions, with alternatives and limits, are in the [decision log](docs/decisions.md) (in French).
+All 22 design decisions, with alternatives and limits, are in the [decision log](docs/decisions.md) (in French).
 
 ## Results
 
@@ -115,6 +115,8 @@ Sonnet runs the analyst, where rigor matters more than speed.
 You need [uv](https://docs.astral.sh/uv/), a Telegram bot token and an Anthropic API key.
 
 ```bash
+git clone https://github.com/MaximePlaquin/octavia-english-friend.git
+cd octavia-english-friend
 uv sync
 cp .env.example .env            # fill in TELEGRAM_BOT_TOKEN, ALLOWED_USER_ID, ANTHROPIC_API_KEY
 uv run octavia-voice setup      # optional: local voice models, about 1 GB
@@ -141,9 +143,26 @@ The detailed documentation is in French.
 |---|---|
 | [User guide](docs/guide-utilisateur.md) | Install and use the bot, no technical knowledge needed |
 | [Architecture](docs/architecture.md) | Layers, message flow, guardrails |
-| [Decision log](docs/decisions.md) | The 21 decisions, with alternatives and consequences |
+| [Decision log](docs/decisions.md) | The 22 decisions, with alternatives and consequences |
 | [Data model](docs/data-model.md) | SQLite schema and migrations |
 | [Cost strategy](docs/cost-strategy.md) | How spending stays low |
 | [Learning notes](docs/learning/) | Key concepts, one note per milestone |
 | [Maintenance guide](docs/maintenance.md) and [journal](docs/journal.md) | Pick up the project without context |
 | [Excalidraw diagram](docs/architecture.excalidraw) | Simplified overview, opens on [excalidraw.com](https://excalidraw.com) |
+
+## Contributing
+
+You are free to clone the project, run your own Octavia and adapt it. To suggest a change, fork the repository, create a branch, and open a pull request. Before you do, run:
+
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
+
+Never commit your `.env` file or anything from `data/`: they hold your keys and your conversations. For a bug or an idea, open an issue.
+
+## License
+
+The code in this repository is under the [MIT license](LICENSE): use it, change it and share it, as long as you keep the copyright notice.
+
+Dependencies and voice models keep their own licenses. In particular, the pronunciation and voice features rely on `phonemizer` and eSpeak NG, which are under GPL-3.0. That matters if you redistribute the application bundled with them, not if you just run it.
