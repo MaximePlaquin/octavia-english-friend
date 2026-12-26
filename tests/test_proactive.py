@@ -1,8 +1,11 @@
 from datetime import UTC, date, datetime, time, timedelta
+from typing import get_args
 
 import pytest
 
+from octavia.agents.analyst import Category
 from octavia.core.proactive import (
+    CATEGORY_HINTS,
     NudgeBrief,
     ProactiveConfig,
     SentRecord,
@@ -146,3 +149,7 @@ def test_weekly_render() -> None:
     text = render_weekly(w)
     assert "4/7 days, 6 chats, 820 words" in text and "6.0 → 4.0 (fewer mistakes 🎉)" in text
     assert "Pronunciation: 9 tries, avg 84 %" in text and text.count("?") == 1
+
+
+def test_every_error_category_has_its_own_hint() -> None:
+    assert set(CATEGORY_HINTS) == set(get_args(Category))

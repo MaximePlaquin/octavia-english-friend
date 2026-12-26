@@ -133,14 +133,17 @@ OPENER_TOPICS = [
     "a place they'd love to travel to",
 ]
 
+# One hint per analyst category (agents/analyst.py), checked by a test.
 CATEGORY_HINTS = {
+    "calque": "ask about everyday life (age, habits, how long, feelings), where French sneaks in",
     "tense": "ask about something they did recently or will do soon",
     "preposition": "ask about times and places (where, when, how long)",
     "article": "ask them to describe something they own or want",
-    "word_order": "ask a question that needs a full sentence answer",
     "false_friend": "ask about their work or plans (actually, eventually…)",
-    "vocabulary": "ask them to describe something with feeling",
+    "basic_vocabulary": "ask them to describe something with feeling",
     "collocation": "ask about everyday actions (take, make, do…)",
+    "phrasal_idiom": "ask how they dealt with a problem or a change of plans",
+    "naturalness": "ask them to tell a short story about their day",
 }
 
 
