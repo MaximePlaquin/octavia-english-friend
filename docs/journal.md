@@ -7,6 +7,11 @@ Format : `date · jalon · ce qui a changé · décisions (ADR) · ce qui reste`
 
 ---
 
+## 2026-12-26 · Projet sur GitHub et README de présentation
+- Dépôt privé `MaximePlaquin/octavia-english-friend`. Le `README.md` devient la **présentation du projet** (en anglais, pour un recruteur ou un développeur) : fonctionnalités, architecture, choix techniques, résultats mesurés, limites.
+- Secrets vérifiés sur tout l'historique poussé : aucun.
+- **À tenir à jour :** le nombre de tests, les chiffres de la section *Results* et la section *Limits*.
+
 ## 2026-12-08 · Documentation pour reprendre le projet
 - Ajout du [guide d'utilisation](guide-utilisateur.md) (non technique), du [guide de maintenance](maintenance.md), de ce journal et du schéma [architecture.excalidraw](architecture.excalidraw).
 - **Pourquoi :** pouvoir utiliser le bot sans le connaître, et reprendre le code sans le contexte de la conversation qui l'a créé.
@@ -33,7 +38,7 @@ Format : `date · jalon · ce qui a changé · décisions (ADR) · ce qui reste`
 - **Décisions :** ADR-018.
 
 ## 2026-12-08 · V1b : l'analyste et la mémoire ✅
-- En fin de session, Sonnet relit la conversation et en extrait erreurs, expressions et faits, vérifiés mot pour mot contre le transcript (anti-hallucination). Tâche de fond toutes les 60 s, ≈ 0,017 €/session.
+- En fin de session, Sonnet relit la conversation et en extrait erreurs, expressions et faits. Les citations des erreurs et des expressions sont vérifiées contre le transcript (anti-hallucination) ; les faits ne le sont pas. Tâche de fond toutes les 60 s, ≈ 0,017 €/session.
 - **Décisions :** ADR-015 (worker asyncio + état dans SQLite), ADR-016 (JSON validé, une seule réparation), ADR-017 (scores de faiblesse avec demi-vie de 14 jours).
 - **Reste :** tests manuels utilisateur ([setup.md](setup.md) §7–8).
 

@@ -122,4 +122,3 @@
 | Sessions trop courtes ignorées (aucun appel) | `core/analysis.py` | ✅ V1b |
 | Citations vérifiées dans la transcription (anti-hallucination) | `agents/analyst.py` | ✅ V1b |
 | Délai par requête (90 s) et délai maximal (180 s) pour l'analyste | `ChatRequest.timeout_s`, passerelle | ✅ V1b |
-| Envois proactifs dédoublonnés | `proactive_sends.dedupe_key` | V3 |
