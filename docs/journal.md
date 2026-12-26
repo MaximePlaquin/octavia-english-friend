@@ -11,6 +11,7 @@ Format : `date · jalon · ce qui a changé · décisions (ADR) · ce qui reste`
 - Dépôt passé en **public**. Ajout de `LICENSE` (MIT), et des sections *Contributing* et *License* dans le README.
 - **Décisions :** ADR-022 (MIT pour notre code ; `phonemizer` et eSpeak NG restent sous GPL-3.0).
 - **Attention :** tout push est désormais visible par tout le monde.
+- **Correctif :** `.gitignore` excluait `src/octavia/pronunciation/data/` (règle `data/` trop large), donc `/pronounce` ne marchait pas sur un clone neuf. Règles ancrées à la racine (`/data/`, `/models/`). Trouvé en testant un vrai clone.
 
 ## 2026-12-26 · Projet sur GitHub et README de présentation
 - Dépôt privé `MaximePlaquin/octavia-english-friend`. Le `README.md` devient la **présentation du projet** (en anglais, pour un recruteur ou un développeur) : fonctionnalités, architecture, choix techniques, résultats mesurés, limites.

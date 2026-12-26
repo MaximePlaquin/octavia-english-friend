@@ -1,0 +1,136 @@
+# Known French-speaker pronunciation confusions: the ONLY things the drill ever reports
+# (anything else just lowers the score). Classes are the canonical names of phones.py.
+# kind = "sub": expected class heard as a wrong class. kind = "rule": coded in assess.py.
+
+[[confusion]]
+key = "th_voiceless"
+label = "th as in think"
+kind = "sub"
+expected = ["TH"]
+wrong = ["S", "T", "F"]
+cue_en = "Tongue tip lightly between your teeth, and just blow air."
+tip_fr = "Langue entre les dents, on souffle sans faire vibrer la voix."
+pair = ["sink", "think"]
+priority = 1
+
+[[confusion]]
+key = "th_voiced"
+label = "th as in this"
+kind = "sub"
+expected = ["DH"]
+wrong = ["Z", "D", "V"]
+cue_en = "Same tongue between the teeth, but this time with your voice buzzing."
+tip_fr = "Comme le th de think, mais en faisant vibrer la voix."
+pair = ["zis", "this"]
+ignore_words = ["the"]
+priority = 2
+
+[[confusion]]
+key = "ih_iy"
+label = "short i as in ship"
+kind = "sub"
+expected = ["IH"]
+wrong = ["IY"]
+stressed_only = true
+cue_en = "Short and relaxed, not a long ee."
+tip_fr = "Un i court et relâché, entre « i » et « é »."
+pair = ["sheep", "ship"]
+priority = 1
+
+[[confusion]]
+key = "iy_ih"
+label = "long ee as in sheep"
+kind = "sub"
+expected = ["IY"]
+wrong = ["IH"]
+stressed_only = true
+cue_en = "Hold it longer and smile a little: eeee."
+tip_fr = "Un « i » long et bien tendu, en souriant."
+pair = ["ship", "sheep"]
+priority = 3
+
+[[confusion]]
+key = "uh_uw"
+label = "short oo as in full"
+kind = "sub"
+expected = ["UH"]
+wrong = ["UW"]
+stressed_only = true
+cue_en = "Short and relaxed, lips barely rounded."
+tip_fr = "Un « ou » court et relâché, les lèvres presque pas arrondies."
+pair = ["fool", "full"]
+priority = 2
+
+[[confusion]]
+key = "r_french"
+label = "American r"
+kind = "sub"
+expected = ["R"]
+wrong = ["R_FR", "R_TRILL", "H"]
+cue_en = "Curl your tongue back a bit, without touching anything. No throat."
+tip_fr = "Pas de r de gorge : la langue recule sans toucher le palais."
+priority = 2
+
+[[confusion]]
+key = "ae"
+label = "a as in cat"
+kind = "sub"
+expected = ["AE"]
+wrong = ["EH", "A_FR"]
+stressed_only = true
+cue_en = "Open your mouth wide, halfway between a and e."
+tip_fr = "Bouche bien ouverte, entre « a » et « è »."
+pair = ["bet", "bat"]
+priority = 3
+
+[[confusion]]
+key = "ah"
+label = "u as in cup"
+kind = "sub"
+expected = ["AH"]
+wrong = ["AO", "EU_FR", "A_FR", "AA"]
+stressed_only = true
+cue_en = "A short, relaxed uh, mouth neutral."
+tip_fr = "Un « eu » court et neutre, pas un « o »."
+pair = ["cop", "cup"]
+priority = 3
+
+[[confusion]]
+key = "h_dropped"
+label = "the h sound"
+kind = "rule"
+cue_en = "Breathe it out, like fogging a mirror: hhh."
+tip_fr = "Le h se prononce : un petit souffle, comme pour faire de la buée."
+priority = 1
+
+[[confusion]]
+key = "h_added"
+label = "no h here"
+kind = "rule"
+cue_en = "This word starts straight on the vowel, no breath before it."
+tip_fr = "Pas de h ici : on attaque directement la voyelle."
+priority = 4
+
+[[confusion]]
+key = "ed_extra"
+label = "-ed ending"
+kind = "rule"
+cue_en = "No extra syllable: the -ed is just a t or a d sound here."
+tip_fr = "Le -ed ne fait pas de syllabe en plus ici : juste un « t » ou un « d »."
+priority = 1
+
+[[confusion]]
+key = "final_cons"
+label = "final consonant"
+kind = "rule"
+cue_en = "Finish the word: say that last sound."
+tip_fr = "Prononce bien la dernière consonne, on ne l'avale pas."
+priority = 4
+
+[[confusion]]
+key = "ng"
+label = "ng as in sing"
+kind = "rule"
+cue_en = "Back of the tongue up, sound through the nose, no g at the end."
+tip_fr = "Le « ng » sort par le nez, sans « g » à la fin."
+priority = 3

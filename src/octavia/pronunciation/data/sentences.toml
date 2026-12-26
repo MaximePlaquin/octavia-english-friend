@@ -1,0 +1,158 @@
+# Read-aloud drill sentences. American, everyday + tech. 5–12 words.
+# Rules: no digits, no abbreviations (Whisper and espeak normalise them differently).
+# targets: keys of confusions.toml this sentence trains. Optional: ipa = { word = "..." }.
+
+[[sentence]]
+id = "th-01"
+text = "I think this thing is worth a thousand bucks."
+targets = ["th_voiceless", "th_voiced"]
+
+[[sentence]]
+id = "th-02"
+text = "Thanks for the thoughtful birthday gift, Beth."
+targets = ["th_voiceless"]
+
+[[sentence]]
+id = "th-03"
+text = "My math teacher thinks three is enough."
+targets = ["th_voiceless"]
+
+[[sentence]]
+id = "th-04"
+text = "They told me that their brother lives there."
+targets = ["th_voiced"]
+
+[[sentence]]
+id = "th-05"
+text = "The weather is better than yesterday."
+targets = ["th_voiced"]
+
+[[sentence]]
+id = "th-06"
+text = "Both of them think the method is smooth."
+targets = ["th_voiceless", "th_voiced"]
+
+[[sentence]]
+id = "ih-01"
+text = "This ship is a little bit big."
+targets = ["ih_iy"]
+
+[[sentence]]
+id = "ih-02"
+text = "I live in a city with a busy river."
+targets = ["ih_iy", "r_french"]
+
+[[sentence]]
+id = "ih-03"
+text = "Did you fix the bug in the list?"
+targets = ["ih_iy"]
+
+[[sentence]]
+id = "iy-01"
+text = "We need to leave the meeting at three."
+targets = ["iy_ih"]
+
+[[sentence]]
+id = "iy-02"
+text = "Please keep the green sheet clean."
+targets = ["iy_ih"]
+
+[[sentence]]
+id = "uh-01"
+text = "I took a good look at the full book."
+targets = ["uh_uw"]
+
+[[sentence]]
+id = "uh-02"
+text = "She could cook if she really wanted to."
+targets = ["uh_uw"]
+
+[[sentence]]
+id = "r-01"
+text = "The rain in Rhode Island is really strong."
+targets = ["r_french"]
+
+[[sentence]]
+id = "r-02"
+text = "Our product roadmap is ready for review."
+targets = ["r_french"]
+
+[[sentence]]
+id = "r-03"
+text = "Robert works remotely from a really nice room."
+targets = ["r_french"]
+
+[[sentence]]
+id = "ae-01"
+text = "That black cat sat on my laptop."
+targets = ["ae"]
+
+[[sentence]]
+id = "ae-02"
+text = "The app crashed after the last patch."
+targets = ["ae", "ed_extra"]
+
+[[sentence]]
+id = "ah-01"
+text = "My cousin had fun at the club on Sunday."
+targets = ["ah"]
+
+[[sentence]]
+id = "ah-02"
+text = "I love some butter with my bread."
+targets = ["ah"]
+
+[[sentence]]
+id = "h-01"
+text = "He has a huge house on a hill."
+targets = ["h_dropped"]
+
+[[sentence]]
+id = "h-02"
+text = "Her husband is happy to help."
+targets = ["h_dropped"]
+
+[[sentence]]
+id = "h-03"
+text = "I ate an apple in an hour."
+targets = ["h_added"]
+
+[[sentence]]
+id = "h-04"
+text = "Honestly, I own it, it is easy."
+targets = ["h_added"]
+
+[[sentence]]
+id = "ed-01"
+text = "I worked late and watched a movie."
+targets = ["ed_extra"]
+
+[[sentence]]
+id = "ed-02"
+text = "She asked me and I helped her."
+targets = ["ed_extra", "h_dropped"]
+
+[[sentence]]
+id = "ed-03"
+text = "We jumped in and walked around the lake."
+targets = ["ed_extra"]
+
+[[sentence]]
+id = "ng-01"
+text = "I am thinking of singing something long."
+targets = ["ng", "th_voiceless"]
+
+[[sentence]]
+id = "ng-02"
+text = "We are building a strong morning routine."
+targets = ["ng"]
+
+[[sentence]]
+id = "fc-01"
+text = "I left my desk and grabbed my jacket."
+targets = ["final_cons"]
+
+[[sentence]]
+id = "fc-02"
+text = "The test passed fast, so I pushed it."
+targets = ["final_cons", "ed_extra"]

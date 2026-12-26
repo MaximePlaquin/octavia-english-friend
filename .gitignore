@@ -4,11 +4,11 @@
 !.env.example
 
 # Runtime data (DB, model caches, audio)
-data/
+/data/
 *.db
 *.db-*
 *.sqlite*
-models/
+/models/
 *.ogg
 *.oga
 *.wav
